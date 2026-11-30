@@ -105,8 +105,7 @@
     "pilot_ready": false,
     "recommendations": [
       "Increase ghost node count to improve content redundancy",
-      "Focus content library on high-demand items; reduce long-tail content",
-      "Ghost network sufficient for pilot; proceed to real-user testing"
+      "Focus content library on high-demand items; reduce long-tail content"
     ],
     "generated_at": "2026-04-10T20:15:11.657959Z"
   }

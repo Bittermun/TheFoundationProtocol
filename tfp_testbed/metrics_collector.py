@@ -45,8 +45,7 @@ class TestbedConfig:
 
 class MetricsCollector:
     """
-    Collects, aggregates, and reports real-world testbed metrics.
-    Designed for NGO/enterprise validation of protocol performance.
+    Collects, aggregates, and reports synthetic/local testbed metrics.
     """
 
     def __init__(self, testbed_id: str = "testbed_001"):
@@ -256,7 +255,7 @@ class MetricsCollector:
                 )
             elif savings > 80:
                 recommendations.append(
-                    "Excellent bandwidth efficiency; document case study for NGOs"
+                    "Simulated chunk-cache bandwidth reduction exceeded 80%"
                 )
 
         # Check reconstruction time
@@ -268,7 +267,7 @@ class MetricsCollector:
                 )
             elif recon_time < 1000:  # <1 second
                 recommendations.append(
-                    "Fast reconstruction achieved; suitable for real-time applications"
+                    "Mean synthetic reconstruction latency remained below 1000 ms"
                 )
 
         # Check availability
@@ -280,7 +279,7 @@ class MetricsCollector:
                 )
             elif availability > 90:
                 recommendations.append(
-                    "High availability achieved; ready for production deployment"
+                    "Simulated node availability exceeded 90% in testbed run"
                 )
 
         return recommendations

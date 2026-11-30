@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = {text = "Apache-2.0"}
 authors = [
-    {name = "The Foundation Protocol Contributors", email = "governance@tfp-protocol.org"}
+    {name = "The Foundation Protocol Contributors"}
 ]
 keywords = ["decentralized", "content", "compute", "p2p", "nostr", "ipfs", "ndn"]
 classifiers = [

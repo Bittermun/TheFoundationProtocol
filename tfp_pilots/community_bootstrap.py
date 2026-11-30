@@ -2,9 +2,8 @@
 # Copyright (c) 2026 The Foundation Protocol Contributors
 
 """
-TFP Community Pilot Kit - Ghost Node System
-Solves the "empty room problem" by simulating network density for new users.
-Addresses: "The real fix is finding one community that already has internal distribution needs"
+TFP Community Simulation Kit - Ghost Node System
+Simulates network density and local cache availability for synthetic testing.
 """
 
 import json
@@ -216,11 +215,6 @@ class CommunityBootstrap:
         if rare > len(availability_stats) * 0.3:
             recommendations.append(
                 "Focus content library on high-demand items; reduce long-tail content"
-            )
-
-        if len(self.ghost_nodes) >= 10:
-            recommendations.append(
-                "Ghost network sufficient for pilot; proceed to real-user testing"
             )
 
         return recommendations

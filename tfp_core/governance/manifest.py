@@ -3,8 +3,7 @@
 
 """
 TFP Governance Manifest
-Defines maintainer status, license, contribution guidelines, and accountability structure.
-Addresses: "Who maintains this?" question for NGOs, enterprises, and contributors.
+Data structure for serializing and signing project governance metadata.
 """
 
 import base64
@@ -30,56 +29,56 @@ class GovernanceManifest:
         self.manifest_version = "3.2.0"
         self.created_at = datetime.now(timezone.utc).isoformat()
 
-        # Maintainer Information (Transparent)
+        # Maintainer Information
         self.maintainers = [
             {
-                "role": "Lead Architect",
-                "status": "Active (Solo Founder)",
-                "commitment": "Full-time",
-                "contact": "governance@tfp-protocol.org",  # Placeholder
-                "pgp_fingerprint": "Not yet published — see governance@tfp-protocol.org",
+                "role": "Lead Maintainer",
+                "status": "Unspecified",
+                "commitment": "Unspecified",
+                "contact": "Unconfigured",
+                "pgp_fingerprint": "Not published",
             }
         ]
 
         self.contribution_model = {
-            "type": "Open Source Community",
+            "type": "Open Source",
             "license": "Apache-2.0",
-            "contribution_guidelines": "https://github.com/Bittermun/TheFoundationProtocol/blob/main/CONTRIBUTING.md",
-            "code_of_conduct": "https://github.com/Bittermun/TheFoundationProtocol/blob/main/CODE_OF_CONDUCT.md",
-            "decision_making": "BDFL (Benevolent Dictator For Life) with community RFC process",
-            "roadmap_input": "GitHub Issues + Community Forum",
+            "contribution_guidelines": "",
+            "code_of_conduct": "",
+            "decision_making": "Maintainer review",
+            "roadmap_input": "Repository issues",
         }
 
         # Sustainability Model
         self.sustainability = {
-            "funding_status": "Seeking Grants/Donations",
-            "revenue_model": "None (Protocol is free; plugins may monetize)",
-            "infrastructure_funding": "Community-hosted nodes + Grant-funded testbeds",
-            "long_term_plan": "Transition to Foundation governance upon reaching 100+ active contributors",
+            "funding_status": "Unconfigured",
+            "revenue_model": "Unconfigured",
+            "infrastructure_funding": "Unconfigured",
+            "long_term_plan": "",
         }
 
         # Accountability Mechanisms
         self.accountability = {
-            "security_audit_schedule": "Quarterly independent audits (budget permitting)",
-            "vulnerability_disclosure": "security@tfp-protocol.org (90-day disclosure window)",
-            "transparency_reports": "Bi-annual public reports on development progress",
-            "succession_plan": "Multi-sig control of critical repos; community fork rights guaranteed by Apache-2.0 license",
+            "security_audit_schedule": "Unscheduled",
+            "vulnerability_disclosure": "",
+            "transparency_reports": "Unconfigured",
+            "succession_plan": "Apache-2.0 license fork rights",
         }
 
         # Technical Stewardship
         self.stewardship = {
-            "release_cycle": "Monthly minor releases; Quarterly major releases",
-            "breaking_change_policy": "6-month deprecation notice; Semantic versioning enforced",
-            "backward_compatibility": "Minimum 2 major versions supported",
-            "documentation_commitment": "All user-facing features require docs before merge",
+            "release_cycle": "Unscheduled",
+            "breaking_change_policy": "Unspecified",
+            "backward_compatibility": "Unspecified",
+            "documentation_commitment": "",
         }
 
-        # Community Health Metrics (Public Dashboard)
+        # Community Metrics
         self.health_metrics = {
-            "active_contributors_target": 100,
-            "geographic_diversity_target": "20+ countries",
-            "issue_response_time_sla": "<48 hours for critical bugs",
-            "pr_review_time_sla": "<7 days for non-trivial PRs",
+            "active_contributors_target": None,
+            "geographic_diversity_target": None,
+            "issue_response_time_sla": None,
+            "pr_review_time_sla": None,
         }
 
     def generate_manifest(self) -> Dict:
@@ -210,8 +209,7 @@ class GovernanceManifest:
 
     def get_adoption_readiness_score(self) -> Dict[str, any]:
         """
-        Self-assessment of adoption readiness based on governance maturity.
-        Used for NGO/enterprise evaluations.
+        Check completeness of populated governance metadata fields.
         """
         criteria = {
             "clear_maintainer": len(self.maintainers) > 0,
@@ -233,9 +231,9 @@ class GovernanceManifest:
             "criteria": criteria,
             "strengths": [k for k, v in criteria.items() if v],
             "gaps": [k for k, v in criteria.items() if not v],
-            "recommendation": "Ready for pilot deployment"
+            "recommendation": "Governance metadata fields populated"
             if score >= 80
-            else "Address gaps before enterprise deployment",
+            else "Unconfigured governance metadata fields remain",
         }
 
 
@@ -272,7 +270,7 @@ def main():
     # Save to file
     manifest.save_to_file()
 
-    print("\n✅ Manifest generated. Share with NGOs, enterprises, and contributors.")
+    print("\n✅ Manifest generated.")
 
 
 if __name__ == "__main__":
