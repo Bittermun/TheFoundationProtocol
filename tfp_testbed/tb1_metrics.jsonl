@@ -1,3 +1,0 @@
-{"timestamp": "2026-11-30T23:44:36.472796Z", "metric_type": "bandwidth_savings", "value": 90.0, "unit": "percent", "node_id": "n1", "region": "r1", "network_conditions": "mesh"}
-{"timestamp": "2026-11-30T23:44:36.473468Z", "metric_type": "reconstruction_time", "value": 500, "unit": "milliseconds", "node_id": "n1", "region": "r1", "network_conditions": "mesh"}
-{"timestamp": "2026-11-30T23:44:36.473749Z", "metric_type": "node_availability", "value": 95.0, "unit": "percent", "node_id": "n1", "region": "r1", "network_conditions": "churn_rate:0.05"}
