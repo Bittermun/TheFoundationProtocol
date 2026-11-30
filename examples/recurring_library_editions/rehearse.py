@@ -33,7 +33,7 @@ def checked(condition: bool, message: str) -> None:
 
 
 def cli(command: list[str], *, expected: int = 0) -> dict | str:
-    result = subprocess.run([sys.executable, '-B', '-m', CLI, *command],
+    result = subprocess.run([sys.executable, '-B', '-X', 'utf8', '-m', CLI, *command],
                             capture_output=True, text=True, encoding='utf-8', timeout=120)
     checked(result.returncode == expected, f'{command[0]} exited {result.returncode}: {result.stderr}')
     if expected != 0:

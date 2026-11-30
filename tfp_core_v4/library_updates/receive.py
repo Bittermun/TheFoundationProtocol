@@ -66,6 +66,28 @@ def matches(manifest: MediaManifest | None, size: int, digest: str) -> bool:
                 and hmac.compare_digest(manifest.metadata['artifact_sha3'], digest))
 
 
+def artifact_receiver(transport_key: bytes, checkpoint_dir: Path | None = None) -> FountainStreamReceiver:
+    return FountainStreamReceiver(
+        symbol_size=512, secret_key=transport_key, verify_tag=True,
+        max_sessions=1, max_chunks_per_session=256, max_droplets_per_chunk=256,
+        checkpoint_dir=checkpoint_dir,
+    )
+
+
+def ingest_artifact_datagram(receiver: FountainStreamReceiver, raw: bytes, size: int,
+                            digest: str, transport_key: bytes) -> None:
+    if raw.startswith(b'FM'):
+        try:
+            manifest = deserialize_manifest_packet(raw, secret_key=transport_key, verify_tag=True)
+        except (AntiPollutionError, ValueError, KeyError, TypeError):
+            return
+        if not matches(manifest, size, digest):
+            return
+    elif not matches(receiver.latest_manifest, size, digest):
+        return
+    receiver.ingest_bytes(raw)
+
+
 def _missing_chunks_detail(receiver: FountainStreamReceiver, size: int, digest: str) -> str:
     manifest = receiver.latest_manifest
     if not matches(manifest, size, digest):
@@ -91,9 +113,7 @@ async def receive_artifact(expected_size: int, expected_sha3: str, destination: 
         raise ValueError('Invalid receiver deadline')
     check_output(destination)
     # Keep updates in separate namespaces; the core also validates authentication context.
-    receiver = FountainStreamReceiver(symbol_size=512, secret_key=transport_key, verify_tag=True,
-                                     max_sessions=1, max_chunks_per_session=256, max_droplets_per_chunk=256,
-                                     checkpoint_dir=checkpoint_dir / expected_sha3)
+    receiver = artifact_receiver(transport_key, checkpoint_dir / expected_sha3)
     if not matches(receiver.latest_manifest, expected_size, expected_sha3):
         receiver.reset()
     loop = asyncio.get_running_loop()
@@ -105,16 +125,7 @@ async def receive_artifact(expected_size: int, expected_sha3: str, destination: 
             async with asyncio.timeout(timeout_seconds):
                 while not receiver.is_complete():
                     raw = await loop.sock_recv(sock, 65535)
-                    if raw.startswith(b'FM'):
-                        try:
-                            manifest = deserialize_manifest_packet(raw, secret_key=transport_key, verify_tag=True)
-                        except (AntiPollutionError, ValueError, KeyError, TypeError):
-                            continue
-                        if not matches(manifest, expected_size, expected_sha3):
-                            continue
-                    elif not matches(receiver.latest_manifest, expected_size, expected_sha3):
-                        continue
-                    receiver.ingest_bytes(raw)
+                    ingest_artifact_datagram(receiver, raw, expected_size, expected_sha3, transport_key)
         except TimeoutError as exc:
             details = _missing_chunks_detail(receiver, expected_size, expected_sha3)
             raise TimeoutError(
