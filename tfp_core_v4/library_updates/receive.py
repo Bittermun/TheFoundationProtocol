@@ -14,6 +14,7 @@ from tfp_core_v4.zim_sync import check_output, new_output, valid_hash
 from .manifest import MAX_ARTIFACT, read_bounded
 
 TRANSPORT_CHUNK = 65536
+SYMBOL_SIZE = 512
 MAX_REPORTED_MISSING_CHUNKS = 16
 
 
@@ -34,7 +35,7 @@ def artifact_packets(source: Path, transport_key: bytes, redundancy: float = .75
     manifest = MediaManifest(digest, 'application/octet-stream', len(data), len(chunks),
                              MerkleTree(chunks).root_hex, [hashlib.sha3_256(c).hexdigest() for c in chunks],
                              [len(c) for c in chunks], {'artifact_sha3': digest})
-    streamer = FountainStreamer(symbol_size=512, secret_key=transport_key)
+    streamer = FountainStreamer(symbol_size=SYMBOL_SIZE, secret_key=transport_key)
     yield from streamer.stream_manifest_wire_packets(manifest, chunks, redundancy=redundancy)
 
 
@@ -68,7 +69,7 @@ def matches(manifest: MediaManifest | None, size: int, digest: str) -> bool:
 
 def artifact_receiver(transport_key: bytes, checkpoint_dir: Path | None = None) -> FountainStreamReceiver:
     return FountainStreamReceiver(
-        symbol_size=512, secret_key=transport_key, verify_tag=True,
+        symbol_size=SYMBOL_SIZE, secret_key=transport_key, verify_tag=True,
         max_sessions=1, max_chunks_per_session=256, max_droplets_per_chunk=256,
         checkpoint_dir=checkpoint_dir,
     )
@@ -133,6 +134,12 @@ async def receive_artifact(expected_size: int, expected_sha3: str, destination: 
                 f'(SHA3-256 {expected_sha3}, {expected_size} bytes): {details}. '
                 'Rerun with the same checkpoint directory to resume.'
             ) from exc
+    await persist_artifact(receiver, destination, expected_size, expected_sha3)
+    return destination
+
+
+async def persist_artifact(receiver, destination: Path, expected_size: int, expected_sha3: str) -> None:
+    """Write the assembled bytes only after checking the signed size and digest."""
     data = receiver.assemble()
     if len(data) != expected_size or not hmac.compare_digest(hashlib.sha3_256(data).hexdigest(), expected_sha3):
         raise ValueError('Received artifact integrity failure')
@@ -142,4 +149,3 @@ async def receive_artifact(expected_size: int, expected_sha3: str, destination: 
             out.write(data)
 
     await asyncio.to_thread(write_output)
-    return destination

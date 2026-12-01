@@ -49,8 +49,12 @@ def register(subparsers):
         parser.add_argument('--host', default='127.0.0.1')
         parser.add_argument('--port', type=int, default=9876)
         parser.add_argument('--timeout', type=float, default=60)
+        parser.add_argument('--repair', action='store_true', help='Use acknowledged UDP on a two-way link')
+        parser.add_argument('--payload-limit', type=int, help='Maximum repair UDP payload, default 1200 bytes')
+        parser.add_argument('--ack-timeout', type=float, help='Repair receipt wait, default .5 seconds')
+        parser.add_argument('--ack-attempts', type=int, help='Receipt requests per repair round, default 4')
         if command == 'library-send':
-            parser.add_argument('--rounds', type=int, default=3)
+            parser.add_argument('--rounds', type=int, help='Send rounds, default 3 for broadcast or 10 for repair')
             parser.add_argument('--packet-interval', type=float, default=.002)
         else:
             parser.add_argument('--checkpoint-dir', type=Path, required=True)
@@ -95,8 +99,30 @@ def run(args) -> int:
             verify = verify_update if args.command == 'library-send' else verify_descriptor
             update = verify(args.package, {key_id(public): public}, args.library_id, args.accepted_revision)
             path = args.package / update.artifact_name
-            if args.command == 'library-send':
-                wire_bytes = asyncio.run(send_artifact(path, args.host, args.port, transport_key, rounds=args.rounds, packet_interval=args.packet_interval, timeout_seconds=args.timeout))
+            overrides = {name: getattr(args, name) for name in ('payload_limit', 'ack_timeout', 'ack_attempts')
+                         if getattr(args, name) is not None}
+            if args.repair:
+                from .repair import RepairOptions, repair_receive, repair_send
+                options = RepairOptions(**overrides)
+                if args.command == 'library-send':
+                    rounds = args.rounds if args.rounds is not None else 10
+                    stats = asyncio.run(repair_send(
+                        path, update.artifact_size, update.artifact_sha3, args.host, args.port, transport_key,
+                        options=options, rounds=rounds, packet_interval=args.packet_interval,
+                        timeout_seconds=args.timeout,
+                    ))
+                    result = {'status': 'received_digest_confirmed', **asdict(stats)}
+                else:
+                    stats = asyncio.run(repair_receive(
+                        update.artifact_size, update.artifact_sha3, path, args.checkpoint_dir,
+                        args.host, args.port, args.timeout, transport_key, options=options,
+                    ))
+                    result = {'status': 'received_digest_verified', 'artifact': str(path), **asdict(stats)}
+            elif overrides:
+                raise ValueError('Acknowledgment and payload options require --repair')
+            elif args.command == 'library-send':
+                rounds = args.rounds if args.rounds is not None else 3
+                wire_bytes = asyncio.run(send_artifact(path, args.host, args.port, transport_key, rounds=rounds, packet_interval=args.packet_interval, timeout_seconds=args.timeout))
                 result = {'status': 'sent', 'wire_bytes': wire_bytes}
             else:
                 asyncio.run(receive_artifact(update.artifact_size, update.artifact_sha3, path, args.checkpoint_dir, args.host, args.port, args.timeout, transport_key))

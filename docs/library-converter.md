@@ -111,12 +111,35 @@ zero-based chunk indexes with their SHA3-256 hashes. It reuses completed,
 verified chunks and checks the entire artifact against the signed SHA3-256
 before writing it.
 
+### Two-way UDP repair
+
+For an operator-controlled link with a return path, add `--repair` to both
+transfer commands. Start the receiving station first and send to its address as
+above. Set the same `--payload-limit` on both ends. It defaults to 1,200 bytes,
+supports limits down to 640 bytes, and bounds every UDP payload, including
+manifest fragments and receipt pages. Use a limit that the path carries. Set
+`--ack-timeout` above the observed round-trip and receipt processing time. Both
+stations default to 0.5 seconds and four receipt attempts. Set `--timeout` to
+cover the whole transfer and adjust `--packet-interval` for the link.
+
+The sender asks again for a missing receipt before resending unconfirmed data.
+The sender's `received_digest_confirmed` status means the receiver has written
+the signed artifact. Activation and the Kiwix reader check follow as separate
+steps below. The JSON reports offered and received UDP payload bytes, data
+retransmissions, receipt retries, and reused checkpoint packets. A timeout can
+be retried by starting both commands again with the same checkpoint directory.
+Use the default broadcast mode on one-way links.
+
 On the recipient machine, install `tfp[library]`, Kiwix tools and `zimcheck`.
 Configure the existing local Kiwix adapter using the
 [example configuration](../deploy/iiab/config.example.json) and
 `index.html` as the probe article. Register the base archive with
 `kiwix-manage` first and start `kiwix-serve` with `--library --monitorLibrary`
 against that catalog. Then activate the signed update.
+
+For an existing station, match `target_sha3` from `tfp library-status --config
+config.json --json` to `base_sha3` in the incoming signed descriptor before
+sending a release. Both full and delta artifacts have a signed predecessor.
 
 ```sh
 tfp library-activate release --config config.json
