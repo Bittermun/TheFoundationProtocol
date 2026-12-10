@@ -6,6 +6,9 @@ on:
     paths:
       - .github/workflows/creator-preview.yml
       - scripts/build_creator_preview.py
+      - scripts/check_fieldbook_browser.py
+      - tests/fieldbook_merge.test.cjs
+      - tfp_core_v4/fieldbook/**
       - examples/library_source_kits/**
       - tfp_core_v4/cli.py
       - tfp_core_v4/library_updates/**
@@ -29,9 +32,21 @@ jobs:
           python -m pip wheel --no-deps --wheel-dir wheelhouse .
           python scripts/check_distribution.py wheelhouse/tfp-*.whl
           wheel=$(find wheelhouse -name 'tfp-*.whl' -print -quit)
-          python -m pip install "$wheel[library]" libzim==3.13.0
+          python -m pip install "$wheel[library,browser]" libzim==3.13.0
       - name: Build and check four searchable libraries
         run: python scripts/build_creator_preview.py --out tfp-creator-preview.zip
+      - name: Exercise the downloadable Fieldbook from the installed wheel
+        run: |
+          node --test tests/fieldbook_merge.test.cjs
+          python -I -m tfp_core_v4.cli fieldbook bundle --out Fieldbook-Developer-Kit.zip
+          python -m zipfile -e Fieldbook-Developer-Kit.zip "$RUNNER_TEMP/fieldbook-kit"
+          python -m playwright install --with-deps chromium
+          python scripts/check_fieldbook_browser.py "$RUNNER_TEMP/fieldbook-kit/Open Fieldbook.html" --out "$RUNNER_TEMP/fieldbook-check"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fieldbook-developer-kit
+          path: Fieldbook-Developer-Kit.zip
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: tfp-creator-preview

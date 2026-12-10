@@ -214,7 +214,12 @@ def main(argv: list[str] | None = None):
     register_library_adapters(subparsers)
     from tfp_core_v4.creator_kits.cli import register as register_creator_kits
     register_creator_kits(subparsers)
+    from tfp_core_v4.fieldbook.cli import commands as fieldbook_commands
+    fieldbook_commands(subparsers.add_parser("fieldbook", help="Build and mod portable offline libraries"))
     args = parser.parse_args(argv)
+    if args.command == "fieldbook":
+        from tfp_core_v4.fieldbook.cli import run as run_fieldbook
+        return run_fieldbook(args)
     if args.command == 'kit':
         from tfp_core_v4.creator_kits.cli import run as run_creator_kit
         return run_creator_kit(args)

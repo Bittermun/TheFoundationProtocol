@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
+<title>@@TITLE@@ · Fieldbook</title>
+<style>@@STYLE@@</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="topbar">
+  <button id="home" class="wordmark" aria-label="Fieldbook contents"><span class="book-mark" aria-hidden="true"></span>Fieldbook</button>
+  <nav aria-label="Book tools"><button id="contents">Contents</button><button id="edit">Edit edition</button><button id="history">History</button></nav>
+  <button class="primary" id="share">Share edition</button>
+</header>
+<main id="main" tabindex="-1"><p class="loading">Opening your fieldbook…</p></main>
+<noscript><p>This edition uses JavaScript for reading and editing. Open its ZIM in Kiwix for a script-free reader.</p></noscript>
+<footer><span>The Foundation Protocol</span><button id="credits" class="under">License &amp; credits</button></footer>
+<div id="notice" role="status" aria-live="polite" hidden></div>
+<dialog id="panel" aria-labelledby="panel-title"><div id="panel-body"></div></dialog>
+<script id="fieldbook-data" type="application/json">@@DATA@@</script>
+<template id="license"><pre>@@LICENSE@@</pre></template>
+<script>@@MODEL@@</script>
+<script>@@APP@@</script>
+</body></html>

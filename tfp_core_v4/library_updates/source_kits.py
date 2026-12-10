@@ -186,12 +186,9 @@ def _load_source_module(name: str):
     return reader
 
 
-def build_source_library(
-    source: Path, output: Path, metadata: dict, *, kit: str | None, source_module: str | None,
-) -> int:
+def read_source_pages(source: Path, *, kit: str | None, source_module: str | None) -> list[tuple[str, str]]:
     if (kit is None) == (source_module is None):
         raise ValueError('Select one source kit or installed adapter module')
-    metadata = validate_library_metadata(metadata)
     source_limit = MAX_SOURCE_BYTES if kit in ('canvas', None) else MAX_DOCUMENT_BYTES
     raw = read_bounded(source, source_limit)
     try:
@@ -199,8 +196,15 @@ def build_source_library(
         pages = reader(raw, filename=source.name)
         if not isinstance(pages, list) or not 1 <= len(pages) <= MAX_DOCUMENTS:
             raise ValueError(f'Source adapter must return a list of 1–{MAX_DOCUMENTS} pages')
-        articles = [validate_article(page) for page in pages]
+        return [validate_article(page) for page in pages]
     except Exception as exc:
         raise ValueError(f'Cannot read {source.name}: {exc}') from exc
+
+
+def build_source_library(
+    source: Path, output: Path, metadata: dict, *, kit: str | None, source_module: str | None,
+) -> int:
+    metadata = validate_library_metadata(metadata)
+    articles = read_source_pages(source, kit=kit, source_module=source_module)
     write_library(output, metadata, articles)
     return len(articles)

@@ -1,0 +1,34 @@
+{
+  "library": "night-observers-notebook",
+  "title": "The Night Observer’s Notebook",
+  "summary": "A pocket library for sketching the sky and comparing observations with the next person outside.",
+  "language": "eng",
+  "editor": "The Foundation Protocol",
+  "note": "First edition of the observing club’s field notes.",
+  "pages": [
+    {
+      "id": "horizon", "section": "Before dark", "title": "Draw the skyline",
+      "body": "A water tower is a better landmark for your next visit than “over there.” Make a horizon strip before the details disappear.\n\n## Make a horizon strip\n- Stand at the spot you plan to use again. Give it a name you can share.\n- On a sheet of paper, draw a line from a landmark on your left to one on your right.\n- Mark the direction you face and label the two landmarks. If the direction is a guess, say so.\n- Leave room above the skyline for the first bright points you see.\n\n## Keep with the sketch\nWrite the date, local time including its time zone, and a short site description. Describe a public meeting spot or approximate area if you plan to pass the notebook around."
+    },
+    {
+      "id": "carry", "section": "Before dark", "title": "Pack a pocket kit",
+      "body": "A pencil, paper and a firm backing are enough for the first session. Use the same sheet size on later nights if you want to compare sketches.\n\n## At the table\n- Fold a few sheets to pocket size and number them.\n- Draw a blank circle on one sheet for a small patch of sky.\n- Clip a spare sheet underneath to keep indentations off older notes.\n- Write the site name before you go out.\n\n## Make it local\nAdd your club’s meeting landmark and the sketch materials that actually worked. Initial the change when you save your edition."
+    },
+    {
+      "id": "three-points", "section": "At the eyepiece", "title": "Sketch three bright points",
+      "body": "Pick three points you can find again without a chart. Copy their arrangement before you try naming them.\n\n## On the page\nPlace the brightest point first. Add the second at its approximate distance from the first, then place the third using the shape of the triangle. Use larger dots for points that look brighter.\n\nWrite down which way the top of the paper faced. If an instrument turned or flipped the view, record the orientation you actually saw.\n\n## Try a second sketch\nGive a blank sheet to another observer. Compare the spacing of your three dots before either of you sees the other drawing."
+    },
+    {
+      "id": "conditions", "section": "At the eyepiece", "title": "Record the conditions",
+      "body": "A useful comparison includes what changed in the surroundings. Write a short entry even when clouds end the session.\n\n## Copy this entry\nSite and approximate viewing direction\nLocal date, time and time zone\nCloud cover and nearby light sources\nInstrument or unaided eye\nFeature you looked for\nWhat you saw and what you could not tell\n\n## Keep the observation separate\n“I counted four dots above the chimney” describes the view. A proposed identification belongs on its own line, where another observer can reconsider it."
+    },
+    {
+      "id": "compare", "section": "Back at the table", "title": "Compare two nights",
+      "body": "Lay two sketches side by side with the same landmark at the bottom. Find two features that appear in both before looking for differences.\n\n## Work through the pair\n- Read the times, directions and instruments together.\n- Mark features you can match confidently.\n- Describe one difference with its position relative to a landmark.\n- Record a second possible explanation, such as cloud, glare or a rotated page.\n\nKeep both original sketches. Title your comparison with the two dates so the next reader can find them."
+    },
+    {
+      "id": "club-copy", "section": "Back at the table", "title": "Pass the notebook on",
+      "body": "Give two observers the same edition before a session. Each can keep a private copy while working.\n\n## Each observer\nOpen Edit edition, add a page for your session, and give it a descriptive title. Enter the name you want credited and a short change note. Save the edition and pass the downloaded HTML to the club editor.\n\n## Club editor\nOpen one returned edition and choose Bring in changes. Select the other observer’s HTML or source JSON, review the changes and resolve any disagreements. Download the combined edition. Its history carries both contributors’ editions.\n\nFor the next session, hand everyone that combined file so new work starts from the same edition."
+    }
+  ]
+}

@@ -3,6 +3,7 @@
 from datetime import date
 from collections.abc import Iterable
 from html import escape
+from hashlib import sha256
 from importlib import import_module
 import json
 from pathlib import Path
@@ -157,8 +158,17 @@ def _write_zim(path: Path, recipe: dict, pages: Iterable[tuple[str, str]]) -> No
 
     language = recipe['language']
     with Creator(path).config_verbose(False).config_indexing(True, language).config_nbworkers(1) as writer:
-        for field in ('title', 'description', 'language', 'creator', 'publisher', 'date'):
+        for field in ('language', 'creator', 'publisher', 'date'):
             writer.add_metadata(field.capitalize(), recipe[field])
+        # Kiwix catalog cards have shorter text fields than the full contents page.
+        for field, limit in (('title', 30), ('description', 80)):
+            text = recipe[field]
+            writer.add_metadata(field.capitalize(), text if len(text) <= limit else text[:limit - 1].rstrip() + '…')
+        if len(recipe['description']) > 80:
+            writer.add_metadata('LongDescription', recipe['description'])
+        name_seed = json.dumps([recipe[k] for k in ('publisher', 'title', 'language')], ensure_ascii=False)
+        writer.add_metadata('Name', recipe.get('name') or 'tfp_' + sha256(name_seed.encode()).hexdigest()[:20])
+        writer.add_illustration(48, Path(__file__).with_name('library.png').read_bytes())
         writer.set_mainpath('index.html')
         links = []
         for index, (title, body) in enumerate(pages, start=1):

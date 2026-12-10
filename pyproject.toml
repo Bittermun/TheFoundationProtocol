@@ -109,6 +109,8 @@ all = [
 
 [tool.setuptools.package-data]
 "*" = ["*.html", "*.json", "*.js", "*.css", "*.svg"]
+"tfp_core_v4.fieldbook" = ["GUIDE.md"]
+"tfp_core_v4.library_updates" = ["library.png"]
 demo = ["*.html", "*.json", "*.js", "assets/*.css", "assets/*.js", "assets/*.svg"]
 tfp_demo = ["static/*", "static/vendor/*.js", "static/vendor/*.txt", "templates/*"]
 

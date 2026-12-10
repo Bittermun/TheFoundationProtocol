@@ -14,6 +14,23 @@ python -m tfp_core_v4.cli visualize --port 8080
 
 Open http://127.0.0.1:8080/ for the visualizer.
 
+## Fieldbook
+
+Build a portable library that a reader can open, edit, and pass on from their
+browser. Two people can work offline from the same copy, compare their changes,
+and save a combined edition with both authors in its history.
+
+```sh
+tfp fieldbook bundle --out Fieldbook.zip
+```
+
+Extract the ZIP and open **Open Fieldbook.html**. The ZIP includes the complete
+editor source, the original observing notebook, and a standard-library Python
+builder. Read the [Fieldbook guide](tfp_core_v4/fieldbook/GUIDE.md) for the
+mod workflow and Kiwix export.
+The [release and adoption plan](docs/fieldbook-release-plan.md) covers the
+portable shelf, returning stations and the first outside club trial.
+
 [Acoustic receiver setup](docs/device_to_phone_deployment.md) ·
 [Library conversion and updates](docs/library-converter.md) ·
 [Creator examples](docs/creator-preview.md) ·
