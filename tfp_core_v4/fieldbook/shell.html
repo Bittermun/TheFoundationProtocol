@@ -8,8 +8,11 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; form-action 'none'; base-uri 'none'">
 <title>@@TITLE@@ · Fieldbook</title>
 <style>@@STYLE@@</style>
+@@SHELFSTYLE@@
 </head>
 <body>
+@@SHELFVIEW@@
+<div id="book-workspace"@@BOOKHIDDEN@@>
 <a class="skip" href="#main">Skip to content</a>
 <header class="topbar">
   <button id="home" class="wordmark" aria-label="Fieldbook contents"><span class="book-mark" aria-hidden="true"></span>Fieldbook</button>
@@ -19,10 +22,14 @@
 <main id="main" tabindex="-1"><p class="loading">Opening your fieldbook…</p></main>
 <noscript><p>This edition uses JavaScript for reading and editing. Open its ZIM in Kiwix for a script-free reader.</p></noscript>
 <footer><span>The Foundation Protocol</span><button id="credits" class="under">License &amp; credits</button></footer>
+</div>
 <div id="notice" role="status" aria-live="polite" hidden></div>
 <dialog id="panel" aria-labelledby="panel-title"><div id="panel-body"></div></dialog>
+@@SHELFDATA@@
 <script id="fieldbook-data" type="application/json">@@DATA@@</script>
 <template id="license"><pre>@@LICENSE@@</pre></template>
 <script>@@MODEL@@</script>
+<script>@@PORTABLE@@</script>
+@@SHELFSCRIPTS@@
 <script>@@APP@@</script>
 </body></html>

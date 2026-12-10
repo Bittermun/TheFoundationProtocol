@@ -16,6 +16,18 @@ Open http://127.0.0.1:8080/ for the visualizer.
 
 ## Fieldbook
 
+**Fieldbook Shelf** packs an entire searchable collection and its editors into
+one HTML file. Open the file offline, search the text of every book, edit or
+remix one, add another, then download the updated collection or a sharing ZIP.
+The included shelf has 16 pages across three books. The
+[shelf guide](tfp_core_v4/fieldbook/SHELF.md) covers returning contributors’
+editions, folder builds and developer mods.
+
+```sh
+tfp fieldbook shelf build --out Fieldbook-Shelf.html
+tfp fieldbook shelf bundle --out Fieldbook-Shelf-Developer-Kit.zip
+```
+
 Build a portable library that a reader can open, edit, and pass on from their
 browser. Two people can work offline from the same copy, compare their changes,
 and save a combined edition with both authors in its history.

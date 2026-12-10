@@ -176,6 +176,31 @@ const Fieldbook = (() => {
     r.id = await revisionId(library, r);
     return validate({ format, library, head: r.id, articles, revisions: [...revisions, r] });
   }
+  async function independentCopy(book, title, editor) {
+    short(title, 120, "new book title");
+    short(editor, 120, "copy editor");
+    need(book.revisions.length < 256, "This book is at the edition history limit.");
+    const library = crypto.randomUUID();
+    const remap = new Map(),
+      revisions = [];
+    for (const source of book.revisions) {
+      const revision = { ...source, parents: source.parents.map((parent) => remap.get(parent)) };
+      revision.id = await revisionId(library, revision);
+      remap.set(source.id, revision.id);
+      revisions.push(revision);
+    }
+    const previous = revisions[revisions.length - 1];
+    const credited = {
+      ...previous,
+      parents: [previous.id],
+      title,
+      editor,
+      note: "Independent copy of " + book.library + " at " + book.head + ".",
+    };
+    credited.id = await revisionId(library, credited);
+    revisions.push(credited);
+    return validate({ ...book, library, head: credited.id, revisions });
+  }
   function at(book, id) {
     const byId = new Map(book.revisions.map((r) => [r.id, r]));
     need(byId.has(id), "Unknown edition.");
@@ -287,6 +312,22 @@ const Fieldbook = (() => {
     need(start >= 0 && end >= 0, "This file does not contain a Fieldbook edition.");
     return JSON.parse(raw.slice(start + tag.length, end));
   }
-  return { validate, head, draft, commit, at, compare, reconcile, parseInput, limit };
+  return {
+    validate,
+    head,
+    draft,
+    commit,
+    at,
+    compare,
+    reconcile,
+    parseInput,
+    independentCopy,
+    limit,
+    fields,
+    need,
+    identifier,
+    short,
+    hash,
+  };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = Fieldbook;

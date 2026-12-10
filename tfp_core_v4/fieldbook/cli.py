@@ -17,7 +17,9 @@ from . import edition
 ASSETS = Path(__file__).resolve().parent
 STARTER = ASSETS / "starter.json"
 KIT_FILES = ("__init__.py", "__main__.py", "edition.py", "cli.py", "starter.json",
-             "shell.html", "style.css", "book.js", "app.js", "GUIDE.md")
+             "shell.html", "style.css", "book.js", "app.js", "portable.js", "GUIDE.md",
+             "shelf.py", "shelf_cli.py", "shelf-starters.json", "shelf.html", "shelf.css",
+             "shelf_model.js", "shelf_zip.js", "shelf_app.js", "SHELF.md")
 
 
 def _licenses():
@@ -39,16 +41,29 @@ def _licenses():
     return result
 
 
-def render(book, licenses):
+def render(book, licenses, *, collection=None):
+    def asset(filename):
+        return (ASSETS / filename).read_text(encoding="utf-8")
+
+    def data_block(value):
+        return edition.encode(value).decode().replace("<", "\\u003c")
+
     values = {
-        "TITLE": escape(book["revisions"][-1]["title"]),
-        "DATA": edition.encode(book).decode().replace("<", "\\u003c"),
+        "TITLE": escape(collection["title"] if collection is not None else book["revisions"][-1]["title"]),
+        "DATA": data_block(book),
         "LICENSE": escape(licenses["NOTICE"] + "\n" + licenses["LICENSE"]),
-        "STYLE": (ASSETS / "style.css").read_text(encoding="utf-8"),
-        "MODEL": (ASSETS / "book.js").read_text(encoding="utf-8"),
-        "APP": (ASSETS / "app.js").read_text(encoding="utf-8"),
+        "STYLE": asset("style.css"), "MODEL": asset("book.js"), "APP": asset("app.js"),
+        "PORTABLE": asset("portable.js"),
+        "SHELFSTYLE": "", "SHELFVIEW": "", "BOOKHIDDEN": "", "SHELFDATA": "", "SHELFSCRIPTS": "",
     }
-    return re.sub(r"@@([A-Z]+)@@", lambda m: values[m[1]], (ASSETS / "shell.html").read_text(encoding="utf-8"))
+    if collection is not None:
+        from . import shelf
+        values.update(SHELFSTYLE="<style data-shelf-only>" + asset("shelf.css") + "</style>",
+                      SHELFVIEW=asset("shelf.html"), BOOKHIDDEN=" hidden",
+                      SHELFDATA=shelf.TAG + data_block(collection) + "</script>",
+                      SHELFSCRIPTS="\n".join("<script data-shelf-only>" + asset(f) + "</script>"
+                                             for f in ("shelf_model.js", "shelf_zip.js", "shelf_app.js")))
+    return re.sub(r"@@([A-Z]+)@@", lambda m: values[m[1]], asset("shell.html"))
 
 
 def bundle(book):
@@ -59,6 +74,10 @@ def bundle(book):
         "working-copy.json": json.dumps(edition.working_copy(book), ensure_ascii=False, indent=2) + "\n",
         "README.md": (ASSETS / "GUIDE.md").read_text(encoding="utf-8"), **licenses,
     }
+    return zip_kit(members)
+
+
+def zip_kit(members):
     for filename in KIT_FILES:
         members["fieldbook/" + filename] = (ASSETS / filename).read_text(encoding="utf-8")
     out = BytesIO()
@@ -91,6 +110,8 @@ def _publish(path, data):
 
 def commands(parser):
     sub = parser.add_subparsers(dest="fieldbook_action", required=True)
+    from .shelf_cli import commands as shelf_commands
+    shelf_commands(sub.add_parser("shelf", help="Build, verify or package a searchable collection"))
     ingest = sub.add_parser("import", help="Turn an existing TFP source kit into an editable HTML book")
     ingest.add_argument("source", type=Path)
     ingest.add_argument("--kit", choices=["canvas", "directory", "field-guide", "runbook"], required=True)
@@ -123,6 +144,9 @@ def commands(parser):
 def run(args):
     try:
         action = args.fieldbook_action
+        if action == "shelf":
+            from .shelf_cli import run as run_shelf
+            return run_shelf(args)
         if action == "import":
             from tfp_core_v4.library_updates.source_kits import read_source_pages
             pages = read_source_pages(args.source, kit=args.kit, source_module=None)

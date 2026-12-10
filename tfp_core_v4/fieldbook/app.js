@@ -1,13 +1,12 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 "use strict";
-(() => {
+function createFieldbookEditor(host = null) {
   const F = Fieldbook;
+  const { el, btn, p, field } = FieldbookUI;
   const by = (id) => document.getElementById(id);
   const main = by("main"),
     panel = by("panel"),
     panelBody = by("panel-body");
-  // Keep the shipped shell. Shared files contain the edition and a clean editor.
-  const shell = document.documentElement.cloneNode(true);
   let book,
     form,
     activePage,
@@ -20,21 +19,6 @@
     toastTimer,
     draftTimer;
 
-  function el(tag, attrs = {}, ...items) {
-    const node = document.createElement(tag);
-    for (const [k, v] of Object.entries(attrs)) {
-      if (v === null || v === undefined || v === false) continue;
-      if (k.startsWith("on")) node.addEventListener(k.slice(2), v);
-      else if (k === "class") node.className = v;
-      else if (k === "value") node.value = v;
-      else node.setAttribute(k, v === true ? "" : String(v));
-    }
-    for (const item of items.flat(Infinity)) if (item != null) node.append(item);
-    return node;
-  }
-  const btn = (label, click, attrs = {}) =>
-    el("button", { type: "button", onclick: click, ...attrs }, label);
-  const p = (s, cls) => el("p", { class: cls }, s);
   function notify(message) {
     by("notice").textContent = message;
     by("notice").hidden = false;
@@ -62,13 +46,6 @@
     );
     if (!panel.open) panel.showModal();
   }
-  function field(label, value, change, options = {}) {
-    const { multi, ...attrs } = options;
-    const tag = multi ? "textarea" : "input";
-    const input = el(tag, { dir: "auto", ...attrs, oninput: (e) => change(e.target.value) });
-    input.value = value;
-    return el("label", { class: "field" }, label, input);
-  }
   const heading = (eyebrow, title) =>
     el("div", { class: "workspace-head" }, p(eyebrow, "caps"), el("h1", {}, title));
   const entry = (id, label, current = false) =>
@@ -77,36 +54,8 @@
       dir: "auto",
       "aria-current": current ? "page" : null,
     });
-  function filename(b, ext) {
-    const slug =
-      F.head(b)
-        .title.toLowerCase()
-        .normalize("NFKD")
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/^-+|-+$/g, "")
-        .slice(0, 55) || "fieldbook";
-    return slug + "-" + b.head.slice(0, 10) + ext;
-  }
   function download(b, source = false) {
-    let data, ext, mime;
-    if (source) {
-      data = JSON.stringify(b) + "\n";
-      ext = ".fieldbook.json";
-      mime = "application/json";
-    } else {
-      const fresh = shell.cloneNode(true);
-      fresh.querySelector("title").textContent = F.head(b).title + " · Fieldbook";
-      fresh.querySelector("#fieldbook-data").textContent = JSON.stringify(b).replace(/</g, "\\u003c");
-      data = "<!doctype html>\n" + fresh.outerHTML + "\n";
-      ext = ".html";
-      mime = "text/html";
-    }
-    const url = URL.createObjectURL(new Blob([data], { type: mime + ";charset=utf-8" }));
-    const link = el("a", { href: url, download: filename(b, ext) });
-    document.body.append(link);
-    link.click();
-    link.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 60000);
+    FieldbookFiles.download(b, { source });
   }
   function groups(pages) {
     const sets = new Map();
@@ -182,7 +131,7 @@
         "div",
         { class: "actions" },
         btn("Bring in changes", beginImport),
-        btn("Start a blank book", newBook),
+        btn("Start a blank book", host ? host.newBook : newBook),
       ),
     );
     filter();
@@ -269,7 +218,7 @@
     );
   }
   function draftKey() {
-    return "tfp-fieldbook-draft/" + book.head;
+    return "tfp-fieldbook-draft/" + (book?.head || "new") + (host ? "/" + host.collection : "");
   }
   function dirty() {
     changed = true;
@@ -325,7 +274,10 @@
     } catch {
       /* fall back to the embedded edition */
     }
-    form = F.draft(book);
+    if (!book) {
+      form = { title: "", summary: "", language: "eng", pages: [blankPage()] };
+      creating = true;
+    } else form = F.draft(book);
     activePage = form.pages[0].id;
   }
   function blankPage(section = "Notes") {
@@ -345,7 +297,8 @@
   function discard() {
     if (changed && !confirm("Discard the changes in this draft?")) return;
     clearDraft();
-    route("contents");
+    if (host && !book) host.home();
+    else route("contents");
   }
   function importPages() {
     const selector = el("input", {
@@ -512,14 +465,12 @@
       ),
     );
     const save = btn(
-      "Save & download edition",
+      host ? "Save book to shelf" : "Save & download edition",
       async () => {
         save.disabled = true;
         try {
           const next = await F.commit(creating ? null : book, form, editorName, changeNote);
-          download(next);
-          activate(next);
-          notify("Edition downloaded. Open the new HTML to continue from this copy.");
+          await saveEdition(next);
         } catch (e) {
           error(e.message);
         } finally {
@@ -616,6 +567,19 @@
     if (panel.open) panel.close();
     route("contents");
   }
+  async function saveEdition(next) {
+    if (host) {
+      await host.acceptBook(next);
+      clearDraft();
+      book = next;
+      if (panel.open) panel.close();
+      host.home();
+    } else {
+      download(next);
+      activate(next);
+      notify("Edition downloaded. Open the new HTML to continue from this copy.");
+    }
+  }
   function readable(value) {
     if (value === null) return "Page removed";
     if (Array.isArray(value)) return value.join(" → ");
@@ -669,7 +633,7 @@
       el("label", { class: "field" }, "Incoming edition", file),
     );
   }
-  function review(other) {
+  function review(other, staged = null) {
     const plan = F.compare(book, other),
       r = F.head(other);
     if (plan.kind === "same" || plan.kind === "included") {
@@ -751,14 +715,21 @@
     let author = "",
       note = "";
     const confirmButton = btn(
-      advance ? "Accept & download edition" : "Combine & download",
+      staged
+        ? "Use reviewed edition"
+        : host
+          ? "Save reviewed edition to shelf"
+          : advance
+            ? "Accept & download edition"
+            : "Combine & download",
       async () => {
         confirmButton.disabled = true;
         try {
           const result = advance ? other : await F.commit(book, selection(), author, note, other);
-          download(result);
-          activate(result);
-          notify("Combined history saved in the downloaded edition.");
+          if (staged) {
+            staged(result);
+            panel.close();
+          } else await saveEdition(result);
         } catch (e) {
           error(e.message);
         } finally {
@@ -850,8 +821,9 @@
       el("div", { class: "actions" }, confirmButton),
     );
   }
-  function render() {
-    const key = location.hash.slice(1) || "contents";
+  function render(key = location.hash.slice(1) || "contents") {
+    for (const id of ["home", "contents", "history", "share", "credits"]) by(id).disabled = !book;
+    if (!book) key = "edit";
     const page = key.startsWith("page/");
     view = page ? "contents" : ["edit", "history"].includes(key) ? key : "contents";
     for (const id of ["contents", "edit", "history"]) {
@@ -865,14 +837,22 @@
     else showContents();
   }
   function route(key) {
+    if (host) {
+      host.navigate(key);
+      return;
+    }
     if (location.hash !== "#" + key) history.pushState(null, "", "#" + key);
     render();
     main.focus({ preventScroll: true });
     window.scrollTo(0, 0);
   }
-  async function start() {
-    book = await F.validate(JSON.parse(by("fieldbook-data").textContent));
+  function bind() {
     by("home").onclick = () => route("contents");
+    if (host)
+      document.querySelector("#book-workspace .skip").onclick = (event) => {
+        event.preventDefault();
+        main.focus();
+      };
     for (const id of ["contents", "edit", "history"]) by(id).onclick = () => route(id);
     by("share").onclick = showShare;
     by("credits").onclick = () =>
@@ -887,7 +867,7 @@
           by("license").content.cloneNode(true),
         ),
       );
-    window.addEventListener("hashchange", render);
+    if (!host) window.addEventListener("hashchange", () => render());
     window.addEventListener("pagehide", storeDraft);
     window.addEventListener("beforeunload", (event) => {
       if (changed) {
@@ -896,9 +876,53 @@
         event.returnValue = "";
       }
     });
-    render();
   }
-  start().catch((e) =>
-    main.replaceChildren(heading("Fieldbook", "Could not open this edition"), p(e.message, "error")),
-  );
-})();
+  bind();
+  return {
+    hasDraft() {
+      return changed;
+    },
+    display(next, key) {
+      if (book !== next) {
+        form = null;
+        search = "";
+        changed = false;
+        creating = false;
+        editorName = "";
+        changeNote = "";
+        activePage = null;
+      }
+      book = next;
+      render(key);
+    },
+    leave() {
+      if (changed && !confirm("Discard your unsaved book edits and leave this book?")) return false;
+      if (form) clearDraft();
+      book = undefined;
+      return true;
+    },
+    reviewReturned(local, other, accept, done) {
+      book = local;
+      review(other, accept);
+      panel.addEventListener("close", done, { once: true });
+    },
+  };
+}
+
+document.addEventListener("DOMContentLoaded", async () => {
+  try {
+    FieldbookFiles.capture();
+    if (document.getElementById("shelf-data")) await openFieldbookShelf();
+    else {
+      const value = JSON.parse(document.getElementById("fieldbook-data").textContent);
+      const book = await Fieldbook.validate(value);
+      createFieldbookEditor().display(book, location.hash.slice(1) || "contents");
+    }
+  } catch (e) {
+    const target = document.getElementById("shelf-main") || document.getElementById("main");
+    target.replaceChildren(
+      FieldbookUI.el("h1", {}, "Could not open this file"),
+      FieldbookUI.el("p", { role: "alert", class: "error" }, e.message),
+    );
+  }
+});

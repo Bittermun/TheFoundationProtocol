@@ -1,0 +1,823 @@
+/* SPDX-License-Identifier: Apache-2.0 */
+"use strict";
+
+async function openFieldbookShelf() {
+  const F = Fieldbook,
+    S = FieldbookShelf;
+  const { el, btn, p, field } = FieldbookUI;
+  const by = (id) => document.getElementById(id);
+  const counted = (n, noun) => n + " " + noun + (n === 1 ? "" : "s");
+  const main = by("shelf-main"),
+    dialog = by("shelf-panel"),
+    body = by("shelf-panel-body");
+  const original = await S.validate(JSON.parse(by("shelf-data").textContent));
+  const recoveryKey = "tfp-shelf-draft/" + original.head;
+  let shelf = original,
+    downloadedHead = original.head,
+    recovering = false;
+  let route = "",
+    active = "",
+    query = "",
+    filter = "",
+    shown = 30;
+  try {
+    const draft = sessionStorage.getItem(recoveryKey);
+    if (draft) {
+      const candidate = await S.validate(JSON.parse(draft));
+      if (candidate.collection === original.collection) {
+        shelf = candidate;
+        recovering = true;
+      }
+    }
+  } catch {
+    /* The copy embedded in the file is usable if browser storage is unavailable. */
+  }
+  let catalog = S.index(shelf.books);
+  const editor = createFieldbookEditor({
+    get collection() {
+      return shelf.collection;
+    },
+    newBook: () => go("new"),
+    home: () => go("shelf"),
+    navigate: (key) => go(active === "new" ? "new" : active + "/" + key),
+    async acceptBook(next) {
+      await changeShelf({ books: S.put(shelf.books, next) });
+      query = "";
+      filter = "";
+      updateSaveState(
+        "Saved “" + F.head(next).title + "” to the shelf. Download the collection to keep this version.",
+      );
+    },
+  });
+  function modal(title, ...nodes) {
+    body.replaceChildren(
+      el(
+        "div",
+        { class: "dialoghead" },
+        el("h2", { id: "shelf-panel-title" }, title),
+        btn("Close", () => dialog.close()),
+      ),
+      ...nodes,
+    );
+    if (!dialog.open) dialog.showModal();
+  }
+  function report(err) {
+    const target = dialog.open ? body : main;
+    target.querySelector(".shelf-error")?.remove();
+    const note = el(
+      "p",
+      { class: "shelf-error error", role: "alert", tabindex: "-1" },
+      err.message || String(err),
+    );
+    target.prepend(note);
+    note.focus();
+  }
+  function updateSaveState(message = "") {
+    const bar = by("shelf-save-state");
+    const pending = shelf.head !== downloadedHead;
+    bar.hidden = !pending && !message;
+    bar.textContent =
+      message ||
+      (pending ? "Your collection has changes. Download it to keep and pass on this version." : "");
+  }
+  async function changeShelf(changes, expected = shelf.head) {
+    if (shelf.head !== expected)
+      throw new Error("The collection changed while you were reviewing it. Open the review again.");
+    const next = await S.revise(shelf, changes);
+    if (shelf.head !== expected) throw new Error("The collection changed. Review your choice again.");
+    shelf = next;
+    catalog = S.index(shelf.books);
+    if (filter && !shelf.books.some((b) => b.library === filter)) filter = "";
+    try {
+      sessionStorage.setItem(recoveryKey, JSON.stringify(shelf));
+    } catch {
+      /* larger files require a download */
+    }
+    updateSaveState();
+  }
+  function readyToShare() {
+    if (editor.hasDraft()) {
+      modal(
+        "Finish the open book",
+        p("Save the book to the shelf to include your current edits."),
+        el(
+          "div",
+          { class: "actions" },
+          btn("Return to editor", () => {
+            dialog.close();
+            go(active === "new" ? "new" : active + "/edit");
+          }),
+        ),
+      );
+      return false;
+    }
+    return true;
+  }
+  function share() {
+    if (!readyToShare()) return;
+    FieldbookFiles.download(shelf, { shelf: true });
+    markDownloaded(shelf.head);
+  }
+  function markDownloaded(head) {
+    if (head !== shelf.head) return;
+    downloadedHead = head;
+    try {
+      sessionStorage.removeItem(recoveryKey);
+    } catch {
+      /* optional storage */
+    }
+    updateSaveState("Collection download requested. Open the new copy to continue from this version.");
+  }
+  function shareOptions() {
+    if (!readyToShare()) return;
+    const status = p("The ZIP includes the entire shelf and separate copies of each book.", "muted");
+    status.setAttribute("role", "status");
+    const exportZip = btn(
+      "Download sharing ZIP",
+      async () => {
+        exportZip.disabled = true;
+        const copy = shelf;
+        try {
+          const blob = await FieldbookZip.make(copy, (path) => {
+            if (!dialog.open || !exportZip.isConnected) throw new Error("Download canceled.");
+            status.textContent = "Packing " + path;
+          });
+          if (!dialog.open || !exportZip.isConnected) return;
+          FieldbookFiles.saveBlob(blob, FieldbookFiles.filename(copy, true) + ".zip");
+          dialog.close();
+          markDownloaded(copy.head);
+        } catch (e) {
+          if (dialog.open && exportZip.isConnected) report(e);
+        } finally {
+          exportZip.disabled = false;
+        }
+      },
+      { class: "primary" },
+    );
+    modal(
+      "Share the collection",
+      p(shelf.title, "chapter-title"),
+      status,
+      el(
+        "div",
+        { class: "actions" },
+        exportZip,
+        btn("Download HTML", () => {
+          dialog.close();
+          share();
+        }),
+        btn("Download shelf JSON", () => FieldbookFiles.download(shelf, { shelf: true, source: true })),
+      ),
+    );
+  }
+  function focusMain() {
+    const target = active ? by("main") : main;
+    target.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+  function renderRoute(key) {
+    const parts = key.split("/");
+    const book = parts[0] === "book" ? shelf.books.find((b) => b.library === parts[1]) : null;
+    const next = key === "new" ? "new" : book ? "book/" + book.library : "";
+    if (next !== active && active && !editor.leave()) return false;
+    active = next;
+    route = key;
+    main.hidden = !!active;
+    by("shelf-footer").hidden = !!active;
+    by("book-workspace").hidden = !active;
+    by("shelf-skip").textContent = active ? "Skip to book" : "Skip to collection";
+    by("shelf-manage").hidden = !!active;
+    if (active) {
+      editor.display(book, active === "new" ? "edit" : parts.slice(2).join("/") || "contents");
+      document.title = (book ? F.head(book).title : "New book") + " · " + shelf.title;
+    } else {
+      document.title = shelf.title + " · Fieldbook Shelf";
+      showShelf();
+      if (parts[0] === "book") report(new Error("This book is absent from this collection."));
+    }
+    return true;
+  }
+  function go(key) {
+    if (!renderRoute(key)) return;
+    if (location.hash !== "#" + key) history.pushState(null, "", "#" + key);
+    focusMain();
+  }
+  const bookRoute = (book, key = "contents") => "book/" + book.library + "/" + key;
+  function cover(book, i) {
+    const rev = F.head(book);
+    return el(
+      "article",
+      { class: "shelf-card" },
+      btn("", () => go(bookRoute(book)), {
+        class: "jacket palette-" + (i % 5),
+        "aria-label": "Open " + rev.title,
+      }),
+      el(
+        "div",
+        { class: "card-tools" },
+        p(counted(rev.pages.length, "page") + " · " + rev.language.toUpperCase(), "mini"),
+        el(
+          "div",
+          { class: "actions" },
+          btn("Edit book", () => go(bookRoute(book, "edit")), {
+            class: "link",
+            "aria-label": "Edit " + rev.title,
+          }),
+          btn(
+            "Remix",
+            () =>
+              copyDialog(book, async (copy) => {
+                await changeShelf({ books: S.put(shelf.books, copy) });
+                query = "";
+                filter = "";
+                dialog.close();
+                go(bookRoute(copy, "edit"));
+              }),
+            { class: "link", "aria-label": "Remix " + rev.title },
+          ),
+        ),
+      ),
+    );
+  }
+  function copyDialog(book, accept, cancel = () => dialog.close()) {
+    const old = F.head(book);
+    let title = [...old.title].slice(0, 103).join("") + " · my edition",
+      editorName = "";
+    const add = btn(
+      "Add my version",
+      async () => {
+        add.disabled = true;
+        try {
+          await accept(await F.independentCopy(book, title.trim(), editorName.trim()));
+        } catch (e) {
+          report(e);
+        } finally {
+          add.disabled = false;
+        }
+      },
+      { class: "primary" },
+    );
+    modal(
+      "Remix as a new book",
+      p(
+        "Your version keeps the source’s authors and history. It gets its own book ID, so both versions can sit on the shelf.",
+      ),
+      field(
+        "Title for my version",
+        title,
+        (v) => {
+          title = v;
+        },
+        { maxlength: 120 },
+      ),
+      field(
+        "Credit this editor",
+        editorName,
+        (v) => {
+          editorName = v;
+        },
+        { maxlength: 120 },
+      ),
+      el("div", { class: "actions" }, add, btn("Cancel", cancel)),
+    );
+  }
+  function openHit(hit) {
+    go(bookRoute(hit.book, hit.page ? "page/" + hit.page.id : "contents"));
+    if (!hit.page || !query.trim()) return;
+    const article = by("main").querySelector("article");
+    if (!article) return;
+    const source = article.querySelector(".prose");
+    const walker = document.createTreeWalker(source, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const range = S.locate(node.data, query);
+      if (!range) continue;
+      const matched = node.splitText(range[0]);
+      matched.splitText(range[1] - range[0]);
+      const mark = el("mark", { class: "shelf-found" }, matched.data);
+      matched.replaceWith(mark);
+      mark.scrollIntoView({ block: "center" });
+      break;
+    }
+  }
+  function showShelf() {
+    const cards = el("div", { class: "bookcase" });
+    const counts = new Map();
+    for (const b of shelf.books) counts.set(F.head(b).title, (counts.get(F.head(b).title) || 0) + 1);
+    shelf.books.forEach((b, i) => {
+      const card = cover(b, i),
+        rev = F.head(b),
+        jacket = card.querySelector("button");
+      jacket.append(
+        el("span", { class: "jacket-pattern", "aria-hidden": "true" }),
+        el("span", { class: "jacket-by", dir: "auto" }, rev.editor),
+        el("span", { class: "jacket-title", dir: "auto" }, rev.title),
+      );
+      if (counts.get(rev.title) > 1) card.append(p(b.library, "id book-identifier"));
+      cards.append(card);
+    });
+    const search = el("input", {
+      type: "search",
+      id: "shelf-search",
+      "aria-label": "Search the collection",
+      placeholder: "Search books, pages and notes",
+      value: query,
+    });
+    const scope = el(
+      "select",
+      { "aria-label": "Limit search to a book" },
+      el("option", { value: "" }, "All books"),
+      shelf.books.map((b) =>
+        el(
+          "option",
+          { value: b.library },
+          F.head(b).title + (counts.get(F.head(b).title) > 1 ? " · " + b.library : ""),
+        ),
+      ),
+    );
+    scope.value = filter;
+    const matches = el("section", { class: "shelf-matches" }),
+      summary = el("p", { class: "mini", role: "status" }),
+      results = el("div");
+    const list = el(
+      "section",
+      { class: "shelf-list" },
+      el(
+        "div",
+        { class: "section-heading" },
+        el("h2", {}, "On the shelf"),
+        el(
+          "div",
+          { class: "actions" },
+          btn("Create a book", () => go("new")),
+          btn("Import books", startImport, { class: "primary" }),
+        ),
+      ),
+      cards,
+    );
+    if (!shelf.books.length)
+      list.append(p("Your shelf is empty. Create a book or import one to start the collection.", "empty"));
+    function update() {
+      const searching = !!query.trim() || !!filter;
+      matches.hidden = !searching;
+      list.hidden = searching;
+      if (!searching) return;
+      const hits = query.trim()
+        ? S.search(catalog, query, filter)
+        : shelf.books.filter((b) => b.library === filter).map((book) => ({ book }));
+      summary.textContent = hits.length + " " + (hits.length === 1 ? "result" : "results");
+      results.replaceChildren(
+        ...hits.slice(0, shown).map((hit) => {
+          const rev = F.head(hit.book);
+          const label = hit.page ? hit.page.article.title : rev.title;
+          const b = btn("", () => openHit(hit), {
+            class: "search-hit",
+            "aria-label": "Open " + label + (hit.page ? " in " + rev.title : ""),
+          });
+          const detail = hit.page ? rev.title + " · " + hit.page.article.section : "Book · " + rev.editor;
+          b.append(
+            el("span", { class: "mini", dir: "auto" }, detail),
+            el("strong", { dir: "auto" }, label),
+            el("span", { class: "hit-snippet", dir: "auto" }, hit.snippet || rev.summary),
+          );
+          return b;
+        }),
+      );
+      if (hits.length > shown)
+        results.append(
+          btn("Show more results", () => {
+            shown += 30;
+            update();
+          }),
+        );
+      if (!hits.length) results.append(p("No books or pages matched.", "empty"));
+    }
+    search.oninput = () => {
+      query = search.value;
+      shown = 30;
+      update();
+    };
+    scope.onchange = () => {
+      filter = scope.value;
+      shown = 30;
+      update();
+    };
+    const clear = btn(
+      "Clear search",
+      () => {
+        query = "";
+        filter = "";
+        search.value = "";
+        scope.value = "";
+        update();
+        search.focus();
+      },
+      { class: "link" },
+    );
+    matches.append(el("div", { class: "section-heading" }, summary, clear), results);
+    const pages = shelf.books.reduce((n, b) => n + F.head(b).pages.length, 0);
+    main.replaceChildren(
+      el(
+        "section",
+        { class: "shelf-intro" },
+        el(
+          "div",
+          {},
+          p(counted(shelf.books.length, "book") + " · " + counted(pages, "page"), "caps"),
+          el("h1", { dir: "auto" }, shelf.title),
+          p(shelf.description, "shelf-description"),
+        ),
+        el(
+          "div",
+          { class: "catalog-finder" },
+          el("label", { for: "shelf-search" }, "Find a page"),
+          search,
+          scope,
+        ),
+      ),
+      matches,
+      list,
+    );
+    update();
+  }
+  function manage() {
+    const expected = shelf.head;
+    let title = shelf.title,
+      description = shelf.description;
+    const ordered = [...shelf.books],
+      rows = el("div", { class: "manage-list" });
+    function draw() {
+      rows.replaceChildren(
+        ...ordered.map((book, i) => {
+          const name = F.head(book).title;
+          function move(delta) {
+            ordered.splice(i, 1);
+            ordered.splice(i + delta, 0, book);
+            draw();
+          }
+          return el(
+            "div",
+            { class: "manage-row" },
+            el("div", {}, el("strong", { dir: "auto" }, name), p(book.library, "id")),
+            el(
+              "div",
+              { class: "actions" },
+              btn("Earlier", () => move(-1), {
+                disabled: i === 0,
+                "aria-label": "Move " + name + " earlier",
+              }),
+              btn("Later", () => move(1), {
+                disabled: i === ordered.length - 1,
+                "aria-label": "Move " + name + " later",
+              }),
+              btn(
+                "Remove",
+                () => {
+                  ordered.splice(i, 1);
+                  draw();
+                },
+                { class: "danger", "aria-label": "Remove " + name },
+              ),
+            ),
+          );
+        }),
+      );
+      if (!ordered.length) rows.append(p("This collection will contain no books.", "empty"));
+    }
+    const apply = btn(
+      "Save collection details",
+      async () => {
+        apply.disabled = true;
+        try {
+          await changeShelf(
+            { title: title.trim(), description: description.trim(), books: ordered },
+            expected,
+          );
+          dialog.close();
+          go("shelf");
+        } catch (e) {
+          report(e);
+        } finally {
+          apply.disabled = false;
+        }
+      },
+      { class: "primary" },
+    );
+    modal(
+      "Manage collection",
+      field(
+        "Collection title",
+        title,
+        (v) => {
+          title = v;
+        },
+        { maxlength: 120 },
+      ),
+      field(
+        "Description",
+        description,
+        (v) => {
+          description = v;
+        },
+        { maxlength: 240 },
+      ),
+      el("h3", {}, "Books in reading order"),
+      rows,
+      el(
+        "div",
+        { class: "actions" },
+        apply,
+        btn("Cancel", () => dialog.close()),
+      ),
+      el("hr"),
+      el(
+        "div",
+        { class: "actions" },
+        btn("Download shelf JSON", () => FieldbookFiles.download(shelf, { shelf: true, source: true })),
+        btn("Create an empty collection", newCollection),
+      ),
+    );
+    draw();
+  }
+  function newCollection() {
+    let title = "",
+      description = "";
+    const create = btn(
+      "Download new collection",
+      async () => {
+        create.disabled = true;
+        try {
+          const fresh = await S.revise(
+            { format: S.format, collection: crypto.randomUUID(), head: "", books: [] },
+            { title: title.trim(), description: description.trim() },
+          );
+          FieldbookFiles.download(fresh, { shelf: true });
+          dialog.close();
+          updateSaveState("Open the new collection file to begin adding books.");
+        } catch (e) {
+          report(e);
+        } finally {
+          create.disabled = false;
+        }
+      },
+      { class: "primary" },
+    );
+    modal(
+      "Create an empty collection",
+      field(
+        "New collection title",
+        title,
+        (v) => {
+          title = v;
+        },
+        { maxlength: 120 },
+      ),
+      field(
+        "New description",
+        description,
+        (v) => {
+          description = v;
+        },
+        { maxlength: 240 },
+      ),
+      create,
+    );
+  }
+  function startImport() {
+    const input = el("input", {
+      type: "file",
+      accept: ".html,.json,.zip,text/html,application/json,application/zip",
+      "aria-label": "Book or shelf file",
+    });
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      input.disabled = true;
+      try {
+        const zipped = /\.zip$/i.test(file.name);
+        if (!zipped && file.size > S.maxFileBytes)
+          throw new Error("This file exceeds the shelf input limit.");
+        const raw = S.parseInput(
+          zipped ? await FieldbookZip.read(file, S.maxFileBytes) : await file.text(),
+        );
+        const whole = raw?.format === S.format;
+        const incoming = whole ? (await S.validate(raw)).books : [await F.validate(raw)];
+        if (dialog.open && input.isConnected) reviewBatch(incoming, whole ? raw.title : file.name);
+      } catch (e) {
+        if (dialog.open && input.isConnected) {
+          report(e);
+          input.value = "";
+        }
+      } finally {
+        input.disabled = false;
+      }
+    };
+    modal(
+      "Import books",
+      p(
+        "Choose a Fieldbook or an entire shelf as HTML, JSON or a Fieldbook ZIP. Review the changes before adding them.",
+      ),
+      el("label", { class: "field" }, "Book or shelf file", input),
+    );
+  }
+  function reviewBatch(incoming, sourceName) {
+    const expected = shelf.head;
+    const rows = incoming.map((book) => {
+      const plan = S.classify(shelf.books, book);
+      return { book, plan, selected: plan.kind === "add" || plan.kind === "advance", resolved: null };
+    });
+    const labels = {
+      add: "New book",
+      advance: "Newer edition",
+      same: "Already present",
+      included: "Older edition",
+      merge: "Both copies changed",
+      incompatible: "Different histories",
+    };
+    const localOnly = shelf.books.filter((local) => !incoming.some((b) => b.library === local.library));
+    function display() {
+      const count = el("p", { class: "info", role: "status" });
+      const apply = btn(
+        "Apply selected books",
+        async () => {
+          apply.disabled = true;
+          try {
+            let books = shelf.books;
+            for (const row of rows) if (row.selected) books = S.put(books, row.resolved || row.book);
+            await changeShelf({ books }, expected);
+            query = "";
+            filter = "";
+            dialog.close();
+            go("shelf");
+          } catch (e) {
+            report(e);
+          } finally {
+            refresh();
+          }
+        },
+        { class: "primary" },
+      );
+      function refresh() {
+        const selected = rows.filter((r) => r.selected);
+        const ids = new Set(shelf.books.map((b) => b.library));
+        for (const row of selected) ids.add((row.resolved || row.book).library);
+        const total = ids.size;
+        count.textContent = selected.length + " selected · " + counted(total, "book") + " after import";
+        if (total > S.maxBooks) count.textContent += " · choose up to " + S.maxBooks;
+        apply.disabled = !selected.length || total > S.maxBooks;
+      }
+      const cards = rows.map((row) => {
+        const { book, plan } = row,
+          rev = F.head(book);
+        const canSelect = ["add", "advance"].includes(plan.kind) || row.resolved;
+        const checkbox = el("input", {
+          type: "checkbox",
+          checked: row.selected,
+          disabled: !canSelect,
+          "aria-label": "Include " + rev.title,
+          onchange: (e) => {
+            row.selected = e.target.checked;
+            refresh();
+          },
+        });
+        const contents = el("details", {}, el("summary", {}, "Preview incoming pages"));
+        contents.addEventListener("toggle", () => {
+          if (!contents.open || contents.childElementCount > 1) return;
+          for (const [, id] of rev.pages) {
+            const a = book.articles[id];
+            contents.append(
+              el(
+                "details",
+                { class: "page-preview" },
+                el("summary", { dir: "auto" }, a.title),
+                p(a.section, "mini"),
+                el("pre", { class: "snippet", dir: "auto" }, a.body),
+              ),
+            );
+          }
+        });
+        const card = el(
+          "div",
+          { class: "import-row" },
+          el("label", { class: "import-check" }, checkbox, el("strong", { dir: "auto" }, rev.title)),
+          p(
+            (row.resolved ? "Reviewed edition" : labels[plan.kind]) +
+              " · " +
+              counted(rev.pages.length, "page"),
+            "mini",
+          ),
+          p(rev.editor + " · " + rev.note),
+          p(book.library + " / " + book.head.slice(0, 10), "id"),
+          contents,
+        );
+        if (plan.reason) card.append(p(plan.reason, "muted"));
+        if (plan.kind === "incompatible")
+          card.append(
+            btn("Keep as an independent book", () =>
+              copyDialog(
+                book,
+                (copy) => {
+                  row.resolved = copy;
+                  row.selected = true;
+                  display();
+                },
+                display,
+              ),
+            ),
+          );
+        if (["merge", "advance"].includes(plan.kind)) {
+          card.append(
+            btn(
+              plan.kind === "merge" ? "Review both versions" : "Inspect update",
+              () => {
+                const local = shelf.books.find((b) => b.library === book.library);
+                dialog.close();
+                editor.reviewReturned(
+                  local,
+                  book,
+                  (merged) => {
+                    row.resolved = merged;
+                    row.selected = true;
+                  },
+                  display,
+                );
+              },
+              { "aria-label": "Review " + rev.title },
+            ),
+          );
+        }
+        return card;
+      });
+      modal(
+        "Review incoming books",
+        p(sourceName, "chapter-title"),
+        count,
+        ...cards,
+        ...(localOnly.length
+          ? [
+              el(
+                "details",
+                {},
+                el(
+                  "summary",
+                  {},
+                  localOnly.length === 1
+                    ? "1 other book stays on this shelf"
+                    : localOnly.length + " other books stay on this shelf",
+                ),
+                el(
+                  "ul",
+                  {},
+                  localOnly.map((b) => el("li", {}, F.head(b).title)),
+                ),
+              ),
+            ]
+          : []),
+        el(
+          "div",
+          { class: "actions" },
+          apply,
+          btn("Cancel", () => dialog.close()),
+        ),
+      );
+      refresh();
+    }
+    display();
+  }
+  by("shelf-home").onclick = () => go("shelf");
+  by("shelf-skip").onclick = (e) => {
+    e.preventDefault();
+    focusMain();
+  };
+  by("shelf-manage").onclick = manage;
+  by("shelf-download").onclick = share;
+  by("shelf-options").onclick = shareOptions;
+  by("shelf-credits").onclick = () =>
+    modal(
+      "Collection credits",
+      el(
+        "ul",
+        {},
+        shelf.books.map((b) =>
+          el("li", {}, F.head(b).title + " · " + [...new Set(b.revisions.map((r) => r.editor))].join(", ")),
+        ),
+      ),
+      el(
+        "details",
+        {},
+        el("summary", {}, "Software license and notices"),
+        by("license").content.cloneNode(true),
+      ),
+    );
+  window.addEventListener("hashchange", () => {
+    if (!renderRoute(location.hash.slice(1) || "shelf")) history.pushState(null, "", "#" + route);
+  });
+  window.addEventListener("beforeunload", (e) => {
+    if (shelf.head !== downloadedHead) {
+      e.preventDefault();
+      e.returnValue = "";
+    }
+  });
+  renderRoute(location.hash.slice(1) || "shelf");
+  if (recovering)
+    updateSaveState("Recovered this tab’s collection changes. Download the collection to keep them.");
+}
