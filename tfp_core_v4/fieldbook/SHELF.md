@@ -11,6 +11,18 @@ Open **Open Shelf.html** in your browser. This one file contains every book, its
 
 The original on disk stays available. The browser attempts to keep unsaved shelf changes across a reload in the same tab. Browser storage limits vary. Download your collection to keep a durable copy. A book’s **Share edition** control exports that one book.
 
+**Compare books** opens the current editions side by side. Select two books to see changes in page text, section, title and reading order, plus pages that only one book contains. Pages are paired by their stable IDs, including after a remix. Expand a changed page to read the wording in both books. **Include unchanged pages** shows their shared material.
+
+## Host the print workshop
+
+The optional **Two-Clue Print Shop** starter includes two teaching editions and a host’s notebook. Choose **Quick proof** to call an adjustment after two edge readings. Choose **Full proof** to collect the middle reading first. The **Host’s notebook** contains the actual strip measurements, a screen-only version of the activity, the answer key and a blank first-handoff record. Each clue is linked to the next choice. The print control prints the open page.
+
+```sh
+python -m fieldbook shelf bundle --starter print-workshop --out Print-Shop-Kit.zip
+```
+
+Open **Compare books** and expand **Concert ticket — two edge readings** to find the difference. To teach it another way, remix one book, edit the stopping rule and link your own clue pages. Save it to the shelf and download the collection for the next leader.
+
 Choose **Remix** on a book to keep the original and your own version side by side. Name your version, enter your editor credit and begin editing. The new book retains the full earlier history, records the source book ID and exact source edition, and receives a separate ID for future updates.
 
 For a ZIP handoff, choose the arrow beside **Download collection**, then **Download sharing ZIP**. The ZIP contains the whole shelf, a movable project manifest and independently openable books. A recipient can extract it and open **Open Shelf.html**, or select the ZIP in another shelf’s import dialog to review its books. ZIP readers on older browsers may ask you to extract the HTML first.

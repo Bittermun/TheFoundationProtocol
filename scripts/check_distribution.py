@@ -20,6 +20,7 @@ REQUIRED = {
     "tfp_core_v4/fieldbook/shelf_app.js", "tfp_core_v4/fieldbook/shelf_zip.js",
     "tfp_core_v4/fieldbook/shelf.py", "tfp_core_v4/fieldbook/shelf_cli.py",
     "tfp_core_v4/fieldbook/shelf-starters.json", "tfp_core_v4/fieldbook/SHELF.md",
+    "tfp_core_v4/fieldbook/print_workshop.py", "tfp_core_v4/fieldbook/print-workshop.json",
     "tfp_core_v4/library_updates/library.png",
     "tfp_demo/static/acoustic_stream.js",
     "tfp_demo/static/visualizer.html", "tfp_demo/static/legacy_visualizer_v1.html",

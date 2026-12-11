@@ -4,6 +4,48 @@ const F = require("../tfp_core_v4/fieldbook/book.js");
 const S = require("../tfp_core_v4/fieldbook/shelf_model.js");
 const Z = require("../tfp_core_v4/fieldbook/shelf_zip.js");
 
+test("page links preserve labels and keep non-page targets literal", () => {
+  const label = "Run [third] \\ field 漢字";
+  const source = F.pageLink(label, "third");
+  assert.deepEqual(
+    F.pageLinks(source).map(({ label, id }) => [label, id]),
+    [[label, "third"]],
+  );
+  assert.equal(F.readingText("See " + source + " today"), "See " + label + " today");
+  for (const plain of [
+    "[page](https://example.invalid)",
+    "![diagram](#page/map)",
+    "[local](#page/../x)",
+    "<b>literal</b>",
+  ])
+    assert.equal(F.readingText(plain), plain);
+});
+
+test("comparison pairs stable IDs, distinguishes content and identifies real order changes", async () => {
+  const a = await book(),
+    initial = F.draft(a);
+  initial.pages.push({ ...initial.pages[0], id: "extra", title: "Second page" });
+  const two = await F.commit(a, initial, "Lee", "Two pages");
+  const clone = await F.independentCopy(two, "Club copy", "Night group"),
+    edited = F.draft(clone);
+  edited.pages.reverse();
+  edited.pages[1].section = "New room";
+  edited.pages.unshift({ ...edited.pages[0], id: "arrival", title: "Arrival" });
+  const next = await F.commit(clone, edited, "Lin", "Move and add a page");
+  const compare = S.comparePages(two, next);
+  assert.equal(compare.orderChanged, true);
+  assert.deepEqual(
+    compare.pages.map((r) => [r.id, r.kind, r.fields]),
+    [
+      ["supplies", "changed", ["section"]],
+      ["extra", "same", []],
+      ["arrival", "second", []],
+    ],
+  );
+  assert.equal(S.comparePages(a, two).orderChanged, false);
+  assert.equal(S.comparePages(next, two).pages.find((r) => r.id === "arrival").kind, "first");
+});
+
 function book(body = "Café supplies are on the shelf. دفتر الألوان.") {
   return F.commit(
     null,

@@ -54,6 +54,27 @@ const FieldbookShelf = ((F) => {
       return { kind: "incompatible", reason: e.message };
     }
   }
+  function comparePages(first, second) {
+    const editions = [F.head(first), F.head(second)];
+    const left = new Map(editions[0].pages),
+      right = new Map(editions[1].pages);
+    const commonLeft = [...left.keys()].filter((id) => right.has(id));
+    const commonRight = [...right.keys()].filter((id) => left.has(id));
+    const orderChanged = commonLeft.some((id, index) => commonRight[index] !== id);
+    const ids = new Set([...left.keys(), ...right.keys()]);
+    const pages = [...ids].map((id) => {
+      const a = first.articles[left.get(id)],
+        b = second.articles[right.get(id)];
+      const fields = a && b ? ["title", "section", "body"].filter((key) => a[key] !== b[key]) : [];
+      const kind = !a ? "second" : !b ? "first" : fields.length ? "changed" : "same";
+      return { id, left: a, right: b, fields, kind };
+    });
+    return {
+      pages,
+      orderChanged,
+      metadata: ["title", "summary", "language"].filter((key) => editions[0][key] !== editions[1][key]),
+    };
+  }
   function parseInput(raw) {
     if (!raw.trimStart().startsWith("<")) return JSON.parse(raw);
     const marker = '<script id="shelf-data" type="application/json">';
@@ -77,7 +98,8 @@ const FieldbookShelf = ((F) => {
         editor: fold(revision.editor),
         pages: revision.pages.map(([id, key]) => {
           const a = book.articles[key];
-          return { id, article: a, title: fold(a.title), section: fold(a.section), body: fold(a.body) };
+          const text = F.readingText(a.body);
+          return { id, article: a, text, title: fold(a.title), section: fold(a.section), body: fold(text) };
         }),
       };
     });
@@ -103,8 +125,7 @@ const FieldbookShelf = ((F) => {
           0,
         );
         const line =
-          page.article.body.split(/\r?\n/).find((s) => words.some((w) => fold(s).includes(w))) ||
-          page.article.body;
+          page.text.split(/\r?\n/).find((s) => words.some((w) => fold(s).includes(w))) || page.text;
         hits.push({ book, page, score, snippet: line.length <= 170 ? line : excerpt(line, words) });
       }
     }
@@ -153,6 +174,7 @@ const FieldbookShelf = ((F) => {
     revise,
     put,
     classify,
+    comparePages,
     parseInput,
     index,
     search,

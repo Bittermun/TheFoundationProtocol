@@ -92,7 +92,18 @@ const FieldbookZip = (() => {
     yield ["Open Shelf.html", FieldbookFiles.html(shelf, true)];
     yield [
       "Start here.txt",
-      "Extract this ZIP and open Open Shelf.html in a browser. Search the collection, edit a book or create one, then choose Download collection. The arrow beside it offers another ZIP. The books folder contains independently editable copies.\r\n",
+      [
+        shelf.title,
+        shelf.description,
+        "",
+        "Extract this ZIP and open Open Shelf.html in a browser.",
+        ...shelf.books.map(
+          (book) => "• " + Fieldbook.head(book).title + " — " + Fieldbook.head(book).summary,
+        ),
+        "",
+        "Choose Remix to make your own version of a book. After editing, choose Save book to shelf and Download collection. The arrow beside the download offers another ZIP. Each HTML in the books folder also opens independently.",
+        "",
+      ].join("\r\n"),
     ];
     const files = [];
     for (const book of shelf.books) {

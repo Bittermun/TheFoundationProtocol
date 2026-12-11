@@ -26,6 +26,7 @@ editions, folder builds and developer mods.
 ```sh
 tfp fieldbook shelf build --out Fieldbook-Shelf.html
 tfp fieldbook shelf bundle --out Fieldbook-Shelf-Developer-Kit.zip
+tfp fieldbook shelf bundle --starter print-workshop --out Two-Clue-Print-Shop.zip
 ```
 
 Build a portable library that a reader can open, edit, and pass on from their

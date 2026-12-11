@@ -8,6 +8,7 @@ on:
       - scripts/build_creator_preview.py
       - scripts/check_fieldbook_browser.py
       - scripts/check_fieldbook_shelf.py
+      - scripts/check_fieldbook_workshop.py
       - tests/fieldbook_shelf.test.cjs
       - tests/test_fieldbook_shelf.py
       - tests/fieldbook_merge.test.cjs
@@ -50,6 +51,14 @@ jobs:
           python -I -m tfp_core_v4.cli fieldbook shelf bundle --out Fieldbook-Shelf-Developer-Kit.zip
           python -m zipfile -e Fieldbook-Shelf-Developer-Kit.zip "$RUNNER_TEMP/shelf-kit"
           python scripts/check_fieldbook_shelf.py "$RUNNER_TEMP/shelf-kit/Open Shelf.html" --out "$RUNNER_TEMP/shelf-check"
+          python -I -m tfp_core_v4.cli fieldbook shelf bundle --starter print-workshop --out Two-Clue-Print-Shop-Developer-Kit.zip
+          python -m zipfile -e Two-Clue-Print-Shop-Developer-Kit.zip "$RUNNER_TEMP/print-workshop"
+          python scripts/check_fieldbook_workshop.py "$RUNNER_TEMP/print-workshop/Open Shelf.html" --out "$RUNNER_TEMP/print-workshop-check"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: two-clue-print-workshop
+          path: Two-Clue-Print-Shop-Developer-Kit.zip
+          if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
           name: fieldbook-shelf-developer-kit

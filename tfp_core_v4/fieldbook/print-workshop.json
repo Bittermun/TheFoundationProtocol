@@ -1,0 +1,177 @@
+{
+  "collection": "two-clue-print-shop",
+  "title": "The Two-Clue Print Shop",
+  "description": "Three tabletop print puzzles. Make a prediction, uncover a mark, then adapt the teaching edition for your own club.",
+  "quick": {
+    "library": "quick-proof",
+    "title": "Quick proof",
+    "summary": "Call an adjustment after two edge readings. Check your prediction in a ten-minute print workshop.",
+    "editor": "Fieldbook Workshop",
+    "note": "First edition of the short paper-strip workshop.",
+    "language": "eng",
+    "pages": [
+      {
+        "id": "bench",
+        "title": "Choose a proof",
+        "section": "Begin here",
+        "body": "Two colours should meet at three registration marks on a club print. One colour is already on the paper. You decide what to change before a second run.\n\nWork in pairs. The printer reads one observation at a time. The checker writes a prediction before opening the next reading. For the short workshop, spend roughly ten minutes on the Friday poster and the concert ticket. The market labels are an extra round.\n\n[Read this edition’s stopping rule](#page/stop-rule)\n\n- [Friday poster](#page/poster)\n- [Market labels](#page/labels)\n- [Concert ticket](#page/ticket)\n\n[Open a blank observation record](#page/log)"
+      },
+      {
+        "id": "stop-rule",
+        "title": "When to call it",
+        "section": "Begin here",
+        "body": "## Quick proof\nAfter the two edge readings, pause and name the adjustment you would try. Say which mark you still have to see. Record the call before taking another measurement. A call such as “try sliding the strip and check the middle” is a useful outcome.\n\nThe facilitator can open the middle reading during the debrief. Count a changed prediction as a finding worth keeping.\n\n[Start with the Friday poster](#page/poster) or [try the concert ticket](#page/ticket)."
+      },
+      {
+        "id": "poster",
+        "title": "Friday poster — near edge",
+        "section": "Friday poster",
+        "body": "The club is printing orange lettering over blue guide marks. The blue guide marks are 10, 50 and 90 mm from the left edge. Both colours use the same ruler and origin.\n\nThe first orange mark is at 13 mm. It sits 3 mm to the right of its guide. A shifted strip could do this. So could a change in mark spacing. Say what the far mark would read if the entire orange strip had shifted by 3 mm.\n\n[Uncover the far edge](#page/poster-edges)"
+      },
+      {
+        "id": "poster-edges",
+        "title": "Friday poster — two edge readings",
+        "section": "Friday poster",
+        "body": "The far orange mark is at 93 mm. Both edges are 3 mm to the right. The middle is covered.\n\nMake your provisional call now. Write the position you expect at the middle, and what would make you take the call back.\n\n- [Try the 3 mm slide and discuss the result](#page/poster-debrief)\n- [Request the middle reading](#page/poster-middle)"
+      },
+      {
+        "id": "poster-middle",
+        "title": "Friday poster — middle reading",
+        "section": "Friday poster",
+        "body": "The middle orange mark is at 53 mm. The three offsets are +3, +3 and +3 mm.\n\nOn a slip of paper, put a pencil tick 3 mm to the left of each orange position. Read the three new positions to your partner.\n\n[Check the Friday poster](#page/poster-debrief)"
+      },
+      {
+        "id": "poster-debrief",
+        "title": "Friday poster — check the call",
+        "section": "Friday poster",
+        "body": "## Try the adjustment\nIn this constructed proof a 3 mm slide to the left changes 13, 53 and 93 mm to 10, 50 and 90 mm. All three sampled marks now line up.\n\n## Discuss\nWhich of those three positions had you actually seen when you called it? Two matching edge offsets made a useful prediction. The middle reading was an independent opportunity for that prediction to fail.\n\n[Try the concert ticket with the same edge readings](#page/ticket) or [try the market labels](#page/labels)."
+      },
+      {
+        "id": "labels",
+        "title": "Market labels — near edge",
+        "section": "Market labels",
+        "body": "A second run uses the same blue guide at 10, 50 and 90 mm. The near orange mark lands at 10 mm, directly on its guide. The printer suggests sending the whole run.\n\nRecord whether you have seen any evidence about spacing yet. Predict the far position if all three marks line up.\n\n[Uncover the far label](#page/labels-edges)"
+      },
+      {
+        "id": "labels-edges",
+        "title": "Market labels — two edge readings",
+        "section": "Market labels",
+        "body": "The far mark lands at 94 mm. The near offset is zero and the far offset is +4 mm.\n\nTell the printer what a 4 mm slide to the left would do to the near edge. Give a working prediction for the middle mark.\n\n- [Discuss a spacing change](#page/labels-debrief)\n- [Measure the middle label](#page/labels-middle)"
+      },
+      {
+        "id": "labels-middle",
+        "title": "Market labels — middle reading",
+        "section": "Market labels",
+        "body": "The middle orange mark is at 52 mm. The two observed intervals in the orange row are 42 mm and 42 mm. Each corresponding blue interval is 40 mm.\n\nDraw or imagine three new marks starting at 10 mm and spaced 40 mm apart.\n\n[Check the market labels](#page/labels-debrief)"
+      },
+      {
+        "id": "labels-debrief",
+        "title": "Market labels — check the call",
+        "section": "Market labels",
+        "body": "## Try the adjustment\nSliding the row 4 mm left would repair the far mark and move the near mark to 6 mm. The observed orange positions were 10, 52 and 94 mm. Replacing the two 42 mm intervals with 40 mm intervals keeps the first mark in place and reaches both remaining guides.\n\nThose numbers describe the error in the supplied strip. Several production mistakes could create it. Ask the group which additional observation would identify where it entered the process.\n\n[Open the next proof](#page/ticket) or [record the result](#page/log)."
+      },
+      {
+        "id": "ticket",
+        "title": "Concert ticket — near edge",
+        "section": "Concert ticket",
+        "body": "A new orange ticket design has three hand-positioned marks. The blue guide still reads 10, 50 and 90 mm. The first orange mark is at 13 mm.\n\nThe printer remembers the Friday poster. Write the previous adjustment on a slip, fold it over and leave room for a different answer.\n\n[Uncover the far ticket mark](#page/ticket-edges)"
+      },
+      {
+        "id": "ticket-edges",
+        "title": "Concert ticket — two edge readings",
+        "section": "Concert ticket",
+        "body": "The far orange mark is at 93 mm. The two numbers you can see are exactly the same as on the Friday poster.\n\nWrite down whether you expect a 3 mm slide to align all three marks. Name the observation you are relying on for the unseen middle.\n\n- [Call the slide sufficient](#page/ticket-claim)\n- [Keep the call provisional and check the middle](#page/ticket-middle)"
+      },
+      {
+        "id": "ticket-claim",
+        "title": "Concert ticket — challenge the claim",
+        "section": "Concert ticket",
+        "body": "Place the Friday and concert records side by side. Both show 13 and 93 at the edges. Neither edge measurement tells you whether the middle mark was placed by the same process.\n\nKeep your original prediction on the slip. Pick one measurement that could prove it wrong.\n\n[Reveal the middle ticket mark](#page/ticket-middle)"
+      },
+      {
+        "id": "ticket-middle",
+        "title": "Concert ticket — middle reading",
+        "section": "Concert ticket",
+        "body": "The middle orange mark is at 57 mm. Moving the whole strip 3 mm left would put the edges on 10 and 90. Predict where the middle will land after that same slide.\n\n[Check the ticket after the slide](#page/ticket-debrief)"
+      },
+      {
+        "id": "ticket-debrief",
+        "title": "Concert ticket — check the call",
+        "section": "Concert ticket",
+        "body": "## Try the adjustment\nThe slide gives 10, 54 and 90 mm. The middle remains 4 mm to the right. In this supplied design the printer can reposition the middle mark separately. Moving that mark 4 mm left after the slide lines up all three.\n\n## Discuss\nSay which evidence would have been identical on a good poster and a bad ticket. Ask your partner what changed their mind. Save the reason if your club wants to teach this round differently.\n\n[Record the decision](#page/log) or [design your own proof](#page/repeat)."
+      },
+      {
+        "id": "log",
+        "title": "Observation record",
+        "section": "At the table",
+        "body": "Use one copy per proof. Fold the last half of the paper over while taking the readings.\n\n- Proof and edition used\n- Near observation and far prediction\n- Far observation and prediction for the covered middle\n- Adjustment proposed after two clues\n- Middle observation\n- Positions after the adjustment\n- What changed our decision\n\nUse Print page for a paper record. To keep an anonymous example inside the book, choose Edit edition, add a page, and save the book to the shelf.\n\n[Choose another proof](#page/bench) or [design a proof](#page/repeat)."
+      },
+      {
+        "id": "repeat",
+        "title": "Design a fourth proof",
+        "section": "At the table",
+        "body": "Use two strips at least 100 mm long. Mark the blue row at 10, 50 and 90 mm. On your own orange strip, keep the ends at 13 and 93 mm. Put a secret middle mark anywhere from 48 to 59 mm. Put both left edges at the same table line. Cover the middle.\n\nAsk a partner to predict what a 3 mm slide will do. Slide the orange strip left along the ruler. Uncover the middle and measure the offset that remains. Swap roles with a fresh middle value.\n\nTo publish your fourth proof, choose Remix on your teaching book. Add your readings as new pages and use Link to a page to connect the clues. Keep your values and the reason for the stopping rule in the edition. Download the whole collection and ask the next leader to run it.\n\n[Return to the opening](#page/bench)."
+      }
+    ]
+  },
+  "lab": {
+    "library": "full-proof",
+    "title": "Full proof",
+    "summary": "Take an independent middle reading before accepting an adjustment. A twenty-minute workshop for pairs.",
+    "editor": "Fieldbook Workshop",
+    "note": "Require a written prediction and middle measurement before the group accepts an adjustment.",
+    "page_bodies": {
+      "bench": "Two colours should meet at three registration marks on a club print. Run all three proofs in pairs. Allow about twenty minutes. Give the printer the readings and the checker a slip for predictions. Swap roles before the concert ticket.\n\nAfter the two edge readings, the checker records a prediction. The printer uncovers the middle before the group accepts an adjustment.\n\n[Read this edition’s stopping rule](#page/stop-rule)\n\n- [Friday poster](#page/poster)\n- [Market labels](#page/labels)\n- [Concert ticket](#page/ticket)\n\n[Open a blank observation record](#page/log)",
+      "stop-rule": "## Full proof\nAt two edge readings, write a prediction for the middle. Cover the prediction while your partner reads the middle position. Only then choose an adjustment and check all three resulting positions.\n\nThe facilitator asks each group for the observation that would have overturned its decision. If a reading is missing, leave the result open and say what to collect next.\n\n[Start with the Friday poster](#page/poster) or [try the concert ticket](#page/ticket).",
+      "poster-edges": "The far orange mark is at 93 mm. Both edges are 3 mm to the right. The middle is covered.\n\nWrite down the middle position you would expect if one slide could fix the whole row. Hand that prediction to the printer before uncovering the reading.\n\n[Measure the middle before choosing an adjustment](#page/poster-middle)",
+      "labels-edges": "The far mark lands at 94 mm. The near offset is zero and the far offset is +4 mm.\n\nPredict the middle position if the spacing error grows evenly along the strip. Have your partner read the middle before you choose an adjustment.\n\n[Measure the middle before choosing an adjustment](#page/labels-middle)",
+      "ticket-edges": "The far orange mark is at 93 mm. Both visible positions match the Friday poster. Write two possible middle positions that fit those same edge readings. Keep both on the record until the printer opens the middle.\n\n[Measure the middle before choosing an adjustment](#page/ticket-middle)"
+    }
+  },
+  "host": {
+    "library": "print-table-host",
+    "title": "Host’s notebook",
+    "summary": "Prepare the strips, choose an edition and record what the next workshop leader can do with the file.",
+    "editor": "Fieldbook Workshop",
+    "note": "Facilitator materials, paper-strip measurements, answer key and first-use record.",
+    "language": "eng",
+    "pages": [
+      {
+        "id": "host-start",
+        "title": "Host the print table",
+        "section": "Before the meeting",
+        "body": "Two people can run this workshop at one table. Open Quick proof for a ten-minute session focused on a provisional decision. Open Full proof for a twenty-minute session focused on testing a prediction. Both are teaching editions in this collection.\n\nFrom the shelf choose Compare books and select those two titles. Expand “When to call it” or “Concert ticket — two edge readings” to see the decision the leader makes differently. Read the short version first if time is tight.\n\n[Prepare the paper strips](#page/paper) or [run the workshop using only the screen](#page/facilitate)."
+      },
+      {
+        "id": "paper",
+        "title": "Make the three proof strips",
+        "section": "Before the meeting",
+        "body": "You need four strips of scrap paper at least 100 mm long, a metric ruler, two pencils and a scrap to cover a mark. Use one pencil colour or label the pieces B and O. Work from the same left edge on every strip.\n\n- Blue reference, all three rounds — ticks at 10, 50 and 90 mm.\n- Friday poster, orange — ticks at 13, 53 and 93 mm.\n- Market labels, orange — ticks at 10, 52 and 94 mm.\n- Concert ticket, orange — ticks at 13, 57 and 93 mm.\n\nLay one orange strip immediately below the blue strip with left edges aligned against the ruler’s zero. Cover the orange middle. Keep the other strips out of sight. The spoken clues reproduce these readings if you have no materials. This page is the host’s answer sheet. Use Print page for a paper copy.\n\n[Run the table](#page/facilitate)."
+      },
+      {
+        "id": "facilitate",
+        "title": "Run one table",
+        "section": "At the meeting",
+        "body": "Give the printer the book and the checker a blank slip. Start at Choose a proof in the edition you selected. Read only the current page aloud. Let the checker write a prediction before following a reading link. The printed slips or the linked pages supply the same numbers.\n\nAt two clues, follow the stopping rule in your edition. During the debrief, ask for one observed number, one inference and one measurement that could change it. Let the next pair take the concert ticket without hearing the Friday group’s debrief.\n\n[Check the answer key](#page/answers) or [record the handoff](#page/field-record)."
+      },
+      {
+        "id": "answers",
+        "title": "Three answers for the host",
+        "section": "At the meeting",
+        "body": "Friday poster. Subtracting 3 from all three orange marks gives 10, 50 and 90 mm. The middle reading supports the proposed uniform slide.\n\nMarket labels. A slide cannot put both ends on their guides. The orange intervals are both 42 mm. Starting at 10 and marking 40 mm intervals restores 10, 50 and 90.\n\nConcert ticket. The edges initially match Friday. After the slide the middle lands at 54 mm. The middle mark in this constructed ticket needs a further 4 mm adjustment. A provisional Friday-like call is reasonable if the group names the missing middle check.\n\nOn the fourth proof the group chooses its own middle mark. If its initial position is m, then the remaining offset after the slide is m minus 53 mm. Zero is a legitimate result.\n\n[Return to the host notes](#page/host-start)."
+      },
+      {
+        "id": "branch",
+        "title": "Pass a teaching edition on",
+        "section": "After the meeting",
+        "body": "Choose Remix on the book you used. Enter your club’s title and the editor credit you want to travel. In “When to call it”, write your stopping rule and the observation that led you to change it. You can keep both original books for comparison.\n\nTo add your own round, create its pages first. Return to the opening, put the cursor where the choice belongs, and choose Link to a page. Use Preview page and follow the link before saving. Choose Save book to shelf, then Download collection. The arrow beside the download offers a ZIP with separate books.\n\nAsk a third leader to open the received collection offline, compare the editions, choose one, and pass on one change of their own. If both leaders edited the same book, use Import books to review their returned collections.\n\n[Use the field record](#page/field-record)."
+      },
+      {
+        "id": "field-record",
+        "title": "First handoff record",
+        "section": "After the meeting",
+        "body": "Use this page after someone has actually tried the file. Keep a separate entry for every person invited, including a failed open or a declined session. Roles or initials are enough.\n\n- File received and device or browser used\n- Could the person open the shelf and find both teaching editions?\n- Which edition did they choose, and what difference did they cite?\n- What did they predict before seeing the ticket’s middle mark?\n- Could they save a change and send on the new collection?\n- Minutes to first useful edit and minutes of help\n- Which file did the next person open? Could they find the change?\n- Where did anyone stop or need help?\n\nTo carry results forward, add an observation as a page in your own copy of this notebook. Leave a field blank if nobody observed it. Use a fresh copy of the collection for the next independent trial.\n\n[Return to the handoff instructions](#page/branch)."
+      }
+    ]
+  }
+}

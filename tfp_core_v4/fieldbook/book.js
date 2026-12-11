@@ -304,6 +304,37 @@ const Fieldbook = (() => {
     result.pages = order.map((id) => pages.get(id));
     return { result, conflicts, changes };
   }
+  // Only local page fragments are active. Every other link or piece of markup stays plain text.
+  function pageLinks(text) {
+    const pattern = /\[((?:\\[\\[\]]|[^[\]\\\r\n]){1,160})\]\(#page\/([a-z0-9][a-z0-9-]{0,63})\)/gu;
+    const links = [];
+    for (const match of text.matchAll(pattern)) {
+      if (match.index && ["!", "\\"].includes(text[match.index - 1])) continue;
+      links.push({
+        start: match.index,
+        end: match.index + match[0].length,
+        label: match[1].replace(/\\([\\[\]])/g, "$1"),
+        id: match[2],
+      });
+    }
+    return links;
+  }
+  function readingText(body) {
+    const links = pageLinks(body);
+    if (!links.length) return body;
+    const parts = [];
+    let cursor = 0;
+    for (const link of links) {
+      parts.push(body.slice(cursor, link.start), link.label);
+      cursor = link.end;
+    }
+    return parts.join("") + body.slice(cursor);
+  }
+  function pageLink(label, id) {
+    identifier(id);
+    short(label, 160, "link text");
+    return "[" + label.replace(/[\\[\]]/g, "\\$&") + "](#page/" + id + ")";
+  }
   function parseInput(raw) {
     if (!raw.trimStart().startsWith("<")) return JSON.parse(raw);
     const tag = '<script id="fieldbook-data" type="application/json">';
@@ -321,6 +352,9 @@ const Fieldbook = (() => {
     compare,
     reconcile,
     parseInput,
+    pageLinks,
+    pageLink,
+    readingText,
     independentCopy,
     limit,
     fields,

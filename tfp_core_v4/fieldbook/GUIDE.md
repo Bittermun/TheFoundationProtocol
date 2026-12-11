@@ -14,6 +14,14 @@ the page title when present.
 On the first edit of an existing book, keep its library ID and history to make
 future contributions easy to bring together.
 
+Use **Link to a page** in the editor to connect a clue to a reading, an answer
+to a debrief, or a chapter to a reference. Select a destination and write the
+words your reader will see. **Preview page** lets you try the link inside the
+current draft. The link follows its page ID through a rename, reorder or remix.
+In a working copy, the equivalent Markdown is `[Read the result](#page/result)`.
+The HTML reader displays a missing destination beside the link text. Use
+**Print page** to print the current reading or an observation sheet.
+
 ## Work together offline
 
 1. Give two people the same HTML. Each edits their own copy and saves an edition.

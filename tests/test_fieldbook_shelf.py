@@ -17,6 +17,44 @@ def run(*argv):
     return cli.run(parser.parse_args(["shelf", *map(str, argv)]))
 
 
+def test_print_workshop_and_movable_kit(tmp_path):
+    path = tmp_path / "workshop.zip"
+    assert run("bundle", "--starter", "print-workshop", "--out", path) == 0
+    with ZipFile(path) as archive:
+        archive.extractall(tmp_path)
+    collection = shelf_cli.load(tmp_path / "shelf-manifest.json")
+    quick, full, host = collection["books"]
+    assert [len(edition.working_copy(b)["pages"]) for b in [quick, full, host]] == [
+        17,
+        17,
+        6,
+    ]
+    assert quick["head"] in full["revisions"][1]["note"]
+    before, after = [dict(b["revisions"][-1]["pages"]) for b in [quick, full]]
+    assert set(before) == set(after)
+    assert {k for k in before if before[k] != after[k]} == {
+        "bench",
+        "stop-rule",
+        "poster-edges",
+        "labels-edges",
+        "ticket-edges",
+    }
+    assert shelf_cli.bundle(collection) == path.read_bytes()
+    refused = tmp_path / "mixed.html"
+    assert (
+        run(
+            "build",
+            "--starter",
+            "print-workshop",
+            tmp_path / "books/book-quick-proof.html",
+            "--out",
+            refused,
+        )
+        == 1
+    )
+    assert not refused.exists()
+
+
 def test_default_shelf_rebuilds_from_moved_manifest_and_single_file(tmp_path):
     packed = tmp_path / "kit.zip"
     assert run("bundle", "--out", packed) == 0

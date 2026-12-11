@@ -428,6 +428,26 @@ textarea {
 .prose {
   font: 1.15rem/1.66 var(--serif);
 }
+.prose .page-link {
+  color: var(--green);
+  text-decoration: underline;
+  text-underline-offset: 0.18em;
+  text-decoration-thickness: 0.08em;
+}
+.prose button.page-link {
+  display: inline;
+  font: inherit;
+  background: transparent;
+  padding: 0;
+  border: 0;
+}
+.missing-link {
+  text-decoration: underline dotted;
+  color: var(--muted);
+}
+.print-page {
+  margin-top: 0.75rem;
+}
 .prose p,
 .prose ul,
 .prose ol,
@@ -690,6 +710,9 @@ pre {
   }
 }
 @media print {
+  .print-page {
+    display: none;
+  }
   .topbar,
   .trail,
   .sidebar,

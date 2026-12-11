@@ -69,11 +69,12 @@ function createFieldbookEditor(host = null) {
     const d = F.draft(book),
       index = el("div", { class: "index" });
     const results = el("span", { class: "mini", role: "status" });
+    const searchable = d.pages.map((page) =>
+      [page.title, page.section, F.readingText(page.body)].map((t) => t.toLocaleLowerCase()),
+    );
     function filter() {
       const query = search.trim().toLocaleLowerCase();
-      const matches = d.pages.filter((a) =>
-        [a.title, a.section, a.body].some((t) => t.toLocaleLowerCase().includes(query)),
-      );
+      const matches = d.pages.filter((_, i) => searchable[i].some((t) => t.includes(query)));
       results.textContent = matches.length + (matches.length === 1 ? " page" : " pages");
       index.replaceChildren(
         ...[...groups(matches)].map(([section, pages]) =>
@@ -136,13 +137,49 @@ function createFieldbookEditor(host = null) {
     );
     filter();
   }
-  function prose(body) {
-    const host = el("div", { class: "prose", dir: "auto" });
+  function prose(body, pages, preview = null) {
+    const article = el("div", { class: "prose", dir: "auto" });
+    const destinations = new Map(pages.map((page) => [page.id, page]));
+    function inline(text) {
+      const nodes = [];
+      let cursor = 0;
+      for (const link of F.pageLinks(text)) {
+        nodes.push(text.slice(cursor, link.start));
+        const destination = destinations.get(link.id);
+        if (!destination) {
+          nodes.push(el("span", { class: "missing-link" }, link.label + " (page missing)"));
+        } else if (preview) {
+          nodes.push(btn(link.label, () => preview(destination), { class: "page-link" }));
+        } else {
+          const key = "page/" + link.id;
+          const href = host ? "#book/" + book.library + "/" + key : "#" + key;
+          nodes.push(
+            el(
+              "a",
+              {
+                class: "page-link",
+                href,
+                onclick: (event) => {
+                  if (event.button || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)
+                    return;
+                  event.preventDefault();
+                  route(key);
+                },
+              },
+              link.label,
+            ),
+          );
+        }
+        cursor = link.end;
+      }
+      nodes.push(text.slice(cursor));
+      return nodes;
+    }
     for (const block of body.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n/)) {
       let paragraph = [],
         list = null;
       function flush() {
-        if (paragraph.length) host.append(p(paragraph.join("\n")));
+        if (paragraph.length) article.append(el("p", {}, inline(paragraph.join("\n"))));
         paragraph = [];
         list = null;
       }
@@ -151,15 +188,15 @@ function createFieldbookEditor(host = null) {
           bullet = line.match(/^\s*(-|\d+\.)\s+(.+)/);
         if (h) {
           flush();
-          host.append(el("h2", {}, h[1]));
+          article.append(el("h2", {}, inline(h[1])));
         } else if (bullet) {
           const tag = bullet[1] === "-" ? "ul" : "ol";
           if (!list || list.localName !== tag) {
             flush();
             list = el(tag);
-            host.append(list);
+            article.append(list);
           }
-          list.append(el("li", {}, bullet[2]));
+          list.append(el("li", {}, inline(bullet[2])));
         } else {
           list = null;
           paragraph.push(line);
@@ -167,7 +204,7 @@ function createFieldbookEditor(host = null) {
       }
       flush();
     }
-    return host;
+    return article;
   }
   function showPage(id) {
     const d = F.draft(book),
@@ -211,8 +248,9 @@ function createFieldbookEditor(host = null) {
           { class: "reader" },
           p(a.section, "caps"),
           el("h1", { dir: "auto" }, a.title),
-          prose(a.body),
+          prose(a.body, d.pages),
           nav,
+          btn("Print page", () => window.print(), { class: "link print-page" }),
         ),
       ),
     );
@@ -443,18 +481,32 @@ function createFieldbookEditor(host = null) {
         }),
         field("Section", selected.section, (v) => change("section", v), { maxlength: 60 }),
       ),
-      field("Page text", selected.body, (v) => change("body", v), { multi: true, rows: 12 }),
+      field("Page text", selected.body, (v) => change("body", v), {
+        multi: true,
+        rows: 12,
+        id: "page-text",
+      }),
       p("Use “## ” for a heading and “- ” for a list item.", "muted"),
       el(
         "div",
         { class: "actions" },
-        btn("Preview page", () => modal(selected.title || "Untitled page", prose(selected.body))),
+        btn("Preview page", () => previewPage(selected)),
+        btn("Link to a page", () => insertPageLink(selected), { disabled: form.pages.length < 2 }),
         btn("Move earlier", () => move(-1), { disabled: i === 0 }),
         btn("Move later", () => move(1), { disabled: i === form.pages.length - 1 }),
         btn(
           "Remove page",
           () => {
-            if (!confirm("Remove this page from the draft? Earlier editions retain their copy.")) return;
+            const sources = form.pages.filter(
+              (page) => page !== selected && F.pageLinks(page.body).some((link) => link.id === selected.id),
+            );
+            const warning = sources.length
+              ? "\nLinks to this page will need updating in " +
+                sources.map((page) => page.title || page.id).join(", ") +
+                "."
+              : "";
+            if (!confirm("Remove this page from the draft? Earlier editions retain their copy." + warning))
+              return;
             form.pages.splice(i, 1);
             activePage = form.pages[Math.min(i, form.pages.length - 1)].id;
             dirty();
@@ -509,6 +561,53 @@ function createFieldbookEditor(host = null) {
         creating ? "Start a fieldbook" : "Edit edition",
       ),
       el("div", { class: "editing" }, side, el("div", {}, details, pageEditor, finish)),
+    );
+  }
+
+  function previewPage(page) {
+    modal(page.title || "Untitled page", prose(page.body, form.pages, previewPage));
+  }
+  function insertPageLink(selected) {
+    const box = by("page-text");
+    const start = box.selectionStart,
+      end = box.selectionEnd;
+    const others = form.pages.filter((page) => page !== selected);
+    const pick = el(
+      "select",
+      {},
+      others.map((page) => el("option", { value: page.id }, page.title || page.id)),
+    );
+    const initialText = box.value.slice(start, end).trim();
+    const label = el("input", { dir: "auto", maxlength: 160 });
+    const defaultLabel = () => others.find((page) => page.id === pick.value).title || pick.value;
+    label.value =
+      initialText && !/[\r\n]/.test(initialText) && [...initialText].length <= 160
+        ? initialText
+        : defaultLabel();
+    let previous = defaultLabel();
+    pick.onchange = () => {
+      if (label.value === previous) label.value = defaultLabel();
+      previous = defaultLabel();
+    };
+    modal(
+      "Link to a page",
+      el("label", { class: "field" }, "Destination page", pick),
+      el("label", { class: "field" }, "Link text", label),
+      btn(
+        "Insert page link",
+        () => {
+          try {
+            box.setRangeText(F.pageLink(label.value.trim(), pick.value), start, end, "end");
+            selected.body = box.value;
+            dirty();
+            panel.close();
+            box.focus();
+          } catch (e) {
+            error(e.message);
+          }
+        },
+        { class: "primary" },
+      ),
     );
   }
 

@@ -93,6 +93,11 @@ def commands(parser):
             help="Existing shelf HTML, shelf JSON or project manifest",
         )
         cmd.add_argument("--title")
+        cmd.add_argument(
+            "--starter",
+            choices=["field-club", "print-workshop"],
+            help="Choose the included collection to build",
+        )
         cmd.add_argument("--description")
         cmd.add_argument(
             "--id", dest="collection", help="Collection ID for a new shelf"
@@ -109,11 +114,28 @@ def run(args):
     if source:
         if getattr(args, "books", []) or any(
             getattr(args, k, None) is not None
-            for k in ("collection", "title", "description")
+            for k in ("collection", "title", "description", "starter")
         ):
             raise ValueError("Use either --from or new collection inputs")
         collection = load(source)
+    elif getattr(args, "starter", None) == "print-workshop":
+        from .print_workshop import collection as workshop_collection
+
+        edition.require(
+            not args.books, "Choose either a starter or explicit book files"
+        )
+        workshop = workshop_collection()
+        collection = shelf.create(
+            args.collection or workshop["collection"],
+            args.title or workshop["title"],
+            args.description or workshop["description"],
+            workshop["books"],
+        )
     else:
+        edition.require(
+            not (args.starter and args.books),
+            "Choose either a starter or explicit book files",
+        )
         edition.require(
             len(args.books) <= shelf.MAX_BOOKS, "A shelf holds up to 64 books"
         )

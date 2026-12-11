@@ -19,7 +19,8 @@ STARTER = ASSETS / "starter.json"
 KIT_FILES = ("__init__.py", "__main__.py", "edition.py", "cli.py", "starter.json",
              "shell.html", "style.css", "book.js", "app.js", "portable.js", "GUIDE.md",
              "shelf.py", "shelf_cli.py", "shelf-starters.json", "shelf.html", "shelf.css",
-             "shelf_model.js", "shelf_zip.js", "shelf_app.js", "SHELF.md")
+             "shelf_model.js", "shelf_zip.js", "shelf_app.js", "SHELF.md",
+             "print_workshop.py", "print-workshop.json")
 
 
 def _licenses():

@@ -212,6 +212,7 @@ async function openFieldbookShelf() {
         class: "jacket palette-" + (i % 5),
         "aria-label": "Open " + rev.title,
       }),
+      p(rev.summary, "cover-summary"),
       el(
         "div",
         { class: "card-tools" },
@@ -348,6 +349,7 @@ async function openFieldbookShelf() {
         el(
           "div",
           { class: "actions" },
+          shelf.books.length > 1 ? btn("Compare books", compareBooks) : null,
           btn("Create a book", () => go("new")),
           btn("Import books", startImport, { class: "primary" }),
         ),
@@ -438,6 +440,162 @@ async function openFieldbookShelf() {
       list,
     );
     update();
+  }
+  function compareBooks() {
+    let first = shelf.books[0],
+      second = shelf.books[1];
+    const options = () =>
+      shelf.books.map((book) => {
+        const title = F.head(book).title;
+        const repeated = shelf.books.some((other) => other !== book && F.head(other).title === title);
+        return el("option", { value: book.library }, repeated ? title + " · " + book.library : title);
+      });
+    const left = el("select", {}, options()),
+      right = el("select", {}, options());
+    const same = el("input", { type: "checkbox" }),
+      results = el("div");
+    const fieldNames = {
+      title: "Title",
+      section: "Section",
+      body: "Page text",
+      summary: "Summary",
+      language: "Language",
+    };
+    const classify = {
+      changed: "Changed",
+      first: "First book only",
+      second: "Second book only",
+      same: "Same",
+    };
+    function draw() {
+      left.value = first.library;
+      right.value = second.library;
+      const comparison = S.comparePages(first, second);
+      const different = comparison.pages.filter((row) => row.kind !== "same").length;
+      const output = [
+        p(
+          counted(different, "page") +
+            " with differences · " +
+            (comparison.pages.length - different) +
+            " unchanged",
+          "info",
+        ),
+      ];
+      if (comparison.metadata.length) {
+        output.push(
+          el(
+            "details",
+            {},
+            el("summary", {}, "Book details"),
+            el(
+              "div",
+              { class: "compare-columns" },
+              [first, second].map((book) =>
+                el(
+                  "section",
+                  {},
+                  el("h3", {}, F.head(book).title),
+                  comparison.metadata
+                    .filter((k) => k !== "title")
+                    .map((k) => p(fieldNames[k] + " · " + F.head(book)[k])),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+      if (comparison.orderChanged) {
+        output.push(
+          el(
+            "details",
+            {},
+            el("summary", {}, "Reading order differs"),
+            el(
+              "div",
+              { class: "compare-columns" },
+              [first, second].map((book) =>
+                el(
+                  "section",
+                  {},
+                  el("h3", {}, F.head(book).title),
+                  el(
+                    "ol",
+                    {},
+                    F.head(book).pages.map(([, key]) => el("li", {}, book.articles[key].title)),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+      }
+      for (const row of comparison.pages) {
+        if (row.kind === "same" && !same.checked) continue;
+        const title = (row.left || row.right).title;
+        const details = el(
+          "details",
+          { class: "compare-page" },
+          el("summary", {}, el("span", {}, title), el("span", { class: "mini" }, classify[row.kind])),
+        );
+        details.addEventListener("toggle", () => {
+          if (!details.open || details.children.length > 1) return;
+          const columns = [first, second].map((book, i) => {
+            const page = i === 0 ? row.left : row.right;
+            const column = el("section", {}, el("h3", {}, F.head(book).title));
+            if (!page) {
+              column.append(p("Page absent.", "muted"));
+              return column;
+            }
+            for (const field of row.kind === "changed" ? row.fields : ["section", "body"]) {
+              column.append(
+                p(fieldNames[field], "mini"),
+                el("p", { class: "compare-value", dir: "auto" }, page[field]),
+              );
+            }
+            column.append(
+              btn(
+                "Read page",
+                () => {
+                  dialog.close();
+                  go(bookRoute(book, "page/" + row.id));
+                },
+                { "aria-label": "Read " + page.title + " in " + F.head(book).title },
+              ),
+            );
+            return column;
+          });
+          details.append(el("div", { class: "compare-columns" }, columns));
+        });
+        output.push(details);
+      }
+      results.replaceChildren(...output);
+    }
+    left.onchange = () => {
+      const chosen = shelf.books.find((book) => book.library === left.value);
+      if (chosen === second) second = first;
+      first = chosen;
+      draw();
+    };
+    right.onchange = () => {
+      const chosen = shelf.books.find((book) => book.library === right.value);
+      if (chosen === first) first = second;
+      second = chosen;
+      draw();
+    };
+    same.onchange = draw;
+    modal(
+      "Compare books",
+      el(
+        "div",
+        { class: "compare-columns" },
+        el("label", { class: "field" }, "First book", left),
+        el("label", { class: "field" }, "Second book", right),
+      ),
+      p("Pages with the same page ID are shown together.", "muted"),
+      el("label", { class: "import-check" }, same, "Include unchanged pages"),
+      results,
+    );
+    draw();
   }
   function manage() {
     const expected = shelf.head;
