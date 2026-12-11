@@ -142,8 +142,8 @@ const Fieldbook = (() => {
       }),
     };
   }
-  async function commit(book, form, editor, note, incoming = null) {
-    const library = book?.library ?? crypto.randomUUID();
+  async function commit(book, form, editor, note, incoming = null, newLibrary = null) {
+    const library = book?.library ?? newLibrary ?? crypto.randomUUID();
     const revisions = [...(book?.revisions ?? [])];
     const articles = { ...book?.articles, ...incoming?.articles };
     const parents = book ? [book.head] : [];
@@ -306,7 +306,7 @@ const Fieldbook = (() => {
   }
   // Only local page fragments are active. Every other link or piece of markup stays plain text.
   function pageLinks(text) {
-    const pattern = /\[((?:\\[\\[\]]|[^[\]\\\r\n]){1,160})\]\(#page\/([a-z0-9][a-z0-9-]{0,63})\)/gu;
+    const pattern = /\[((?:\\[\\[\]]|[^[\]\\\r\n]){1,160})\]\(#(?:book\/([a-z0-9][a-z0-9-]{0,63})\/)?page\/([a-z0-9][a-z0-9-]{0,63})\)/gu;
     const links = [];
     for (const match of text.matchAll(pattern)) {
       if (match.index && ["!", "\\"].includes(text[match.index - 1])) continue;
@@ -314,7 +314,8 @@ const Fieldbook = (() => {
         start: match.index,
         end: match.index + match[0].length,
         label: match[1].replace(/\\([\\[\]])/g, "$1"),
-        id: match[2],
+        id: match[3],
+        ...(match[2] ? { library: match[2] } : {}),
       });
     }
     return links;
@@ -330,10 +331,11 @@ const Fieldbook = (() => {
     }
     return parts.join("") + body.slice(cursor);
   }
-  function pageLink(label, id) {
+  function pageLink(label, id, library = "") {
     identifier(id);
+    if (library) identifier(library);
     short(label, 160, "link text");
-    return "[" + label.replace(/[\\[\]]/g, "\\$&") + "](#page/" + id + ")";
+    return "[" + label.replace(/[\\[\]]/g, "\\$&") + "](#" + (library ? "book/" + library + "/" : "") + "page/" + id + ")";
   }
   function parseInput(raw) {
     if (!raw.trimStart().startsWith("<")) return JSON.parse(raw);

@@ -116,6 +116,7 @@ tfp_demo = ["static/*", "static/vendor/*.js", "static/vendor/*.txt", "templates/
 
 [tool.setuptools]
 include-package-data = false
+license-files = ["LICENSE", "NOTICE"]
 
 [tool.setuptools.exclude-package-data]
 "*" = ["test_*.py", "*_test.py", "*.tests*"]

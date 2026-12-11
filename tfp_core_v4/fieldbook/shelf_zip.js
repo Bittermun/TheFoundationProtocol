@@ -138,8 +138,8 @@ const FieldbookZip = (() => {
     }
     throw new Error("Could not find the ZIP directory. Extract the HTML or choose a complete ZIP.");
   }
-  async function read(file, maxBytes) {
-    need(file.size >= 22 && file.size <= 512 * 1024 * 1024, "Choose a Fieldbook ZIP smaller than 512 MiB.");
+  async function open(file) {
+    need(file.size >= 22 && file.size <= 512 * 1024 * 1024, "Choose a ZIP smaller than 512 MiB.");
     const tailLength = Math.min(file.size, 65557),
       tail = await part(file, file.size - tailLength, tailLength);
     const i = findEnd(tail),
@@ -149,19 +149,17 @@ const FieldbookZip = (() => {
     need(
       !tail.getUint16(i + 4, true) && !tail.getUint16(i + 6, true) && tail.getUint16(i + 8, true) === total,
     );
-    need(total <= 512 && dirLen <= 256 * 1024 && offset + dirLen === file.size - tailLength + i);
+    need(total <= 8192 && dirLen <= 2 * 1024 * 1024 && offset + dirLen === file.size - tailLength + i);
     const dir = await part(file, offset, dirLen);
-    let pos = 0,
-      entry;
+    const entries = [];
+    let pos = 0;
     for (let n = 0; n < total; n++) {
       need(pos + 46 <= dirLen && dir.getUint32(pos, true) === central);
       const nameLen = dir.getUint16(pos + 28, true),
         next = pos + 46 + nameLen + dir.getUint16(pos + 30, true) + dir.getUint16(pos + 32, true);
       need(next <= dirLen);
       const name = new TextDecoder().decode(new Uint8Array(dir.buffer, pos + 46, nameLen));
-      if (["Open Shelf.html", "Open Fieldbook.html"].includes(name)) {
-        need(!entry, "More than one root edition is present. Extract the ZIP and choose one HTML.");
-        entry = {
+      const entry = {
           name,
           flags: dir.getUint16(pos + 8, true),
           method: dir.getUint16(pos + 10, true),
@@ -169,12 +167,14 @@ const FieldbookZip = (() => {
           packed: dir.getUint32(pos + 20, true),
           size: dir.getUint32(pos + 24, true),
           start: dir.getUint32(pos + 42, true),
-        };
-      }
+      };
+      entries.push({ path: name, size: entry.size, read: (limit) => readEntry(file, entry, offset, limit) });
       pos = next;
     }
     need(pos === dirLen);
-    need(entry, "No root Fieldbook HTML was found in this ZIP. Extract it and choose the desired book.");
+    return entries;
+  }
+  async function readEntry(file, entry, offset, maxBytes) {
     need(
       !(entry.flags & ~0x080e) &&
         [stored, deflated].includes(entry.method) &&
@@ -234,6 +234,12 @@ const FieldbookZip = (() => {
     }
     return chunks.join("");
   }
-  return { make: (shelf, onEntry) => write(members(shelf), onEntry), read, write };
+  async function read(file, maxBytes, index) {
+    const matches = (index || await open(file)).filter((e) => ["Open Shelf.html", "Open Fieldbook.html"].includes(e.path));
+    need(matches.length <= 1, "More than one root edition is present. Extract the ZIP and choose one HTML.");
+    need(matches.length, "No root Fieldbook HTML was found. For Markdown, choose Markdown folder or ZIP in Import books.");
+    return matches[0].read(maxBytes);
+  }
+  return { make: (shelf, onEntry) => write(members(shelf), onEntry), open, read, write };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = FieldbookZip;

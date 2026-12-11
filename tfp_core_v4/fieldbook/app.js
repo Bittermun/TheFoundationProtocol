@@ -143,8 +143,29 @@ function createFieldbookEditor(host = null) {
     function inline(text) {
       const nodes = [];
       let cursor = 0;
-      for (const link of F.pageLinks(text)) {
+      const tokens = F.pageLinks(text);
+      for (const span of text.matchAll(/\x60([^\x60\n]+)\x60/g)) {
+        tokens.push({ start: span.index, end: span.index + span[0].length, code: span[1] });
+      }
+      for (const link of tokens.sort((a, b) => a.start - b.start)) {
+        if (link.start < cursor) continue;
         nodes.push(text.slice(cursor, link.start));
+        if (link.code !== undefined) {
+          nodes.push(el("code", {}, link.code));
+          cursor = link.end;
+          continue;
+        }
+        if (link.library && link.library !== book?.library) {
+          const key = "book/" + link.library + "/page/" + link.id;
+          if (preview || !host)
+            nodes.push(el("span", {}, link.label + " (open in the collection)"));
+          else if (!host.hasPage(link.library, link.id))
+            nodes.push(el("span", { class: "missing-link" }, link.label + " (page missing)"));
+          else
+            nodes.push(el("a", { class: "page-link", href: "#" + key }, link.label));
+          cursor = link.end;
+          continue;
+        }
         const destination = destinations.get(link.id);
         if (!destination) {
           nodes.push(el("span", { class: "missing-link" }, link.label + " (page missing)"));
@@ -175,35 +196,70 @@ function createFieldbookEditor(host = null) {
       nodes.push(text.slice(cursor));
       return nodes;
     }
-    for (const block of body.replace(/\r\n?/g, "\n").split(/\n[ \t]*\n/)) {
-      let paragraph = [],
-        list = null;
-      function flush() {
-        if (paragraph.length) article.append(el("p", {}, inline(paragraph.join("\n"))));
-        paragraph = [];
-        list = null;
-      }
-      for (const line of block.split("\n")) {
-        const h = line.match(/^#{1,3}\s+(.+)/),
-          bullet = line.match(/^\s*(-|\d+\.)\s+(.+)/);
-        if (h) {
-          flush();
-          article.append(el("h2", {}, inline(h[1])));
-        } else if (bullet) {
-          const tag = bullet[1] === "-" ? "ul" : "ol";
-          if (!list || list.localName !== tag) {
-            flush();
-            list = el(tag);
-            article.append(list);
-          }
-          list.append(el("li", {}, inline(bullet[2])));
-        } else {
-          list = null;
-          paragraph.push(line);
-        }
-      }
-      flush();
+    let paragraph = [], list = null;
+    function flush() {
+      if (paragraph.length) article.append(el("p", {}, inline(paragraph.join("\n"))));
+      paragraph = []; list = null;
     }
+    const lines = body.replace(/\r\n?/g, "\n").split("\n");
+    const cells = (line) => line.trim().replace(/^\||\|$/g, "").split(/(?<!\\)\|/).map((s) => s.trim().replace(/\\\|/g, "|"));
+    let i = 0;
+    if (lines[0] === "---") {
+      const end = lines.indexOf("---", 1);
+      if (end > 1) {
+        article.append(el("details", { class: "source-details" }, el("summary", {}, "Source metadata"),
+          el("pre", {}, lines.slice(1, end).join("\n"))));
+        i = end + 1;
+      }
+    }
+    // An imported details block is displayed as literal text inside our own disclosure.
+    // Pair the delimiters once; an unfinished block is ordinary text.
+    const detailEnds = new Map(), openings = [];
+    for (let j = i; j < lines.length; j++) {
+      if (lines[j].trim() === "<details>") openings.push(j);
+      else if (lines[j].trim() === "</details>" && openings.length) detailEnds.set(openings.pop(), j);
+    }
+    while (i < lines.length) {
+      const start = i, line = lines[i++];
+      const fence = /^ {0,3}(\x60{3,}|~{3,})/.exec(line);
+      const summary = detailEnds.has(start) && /^<summary>([^<>]+)<\/summary>$/.exec((lines[i] || "").trim());
+      const heading = /^(#{1,6})\s+(.+)/.exec(line);
+      const bullet = /^\s*([-*]|\d+\.)\s+(.+)/.exec(line);
+      if (!line.trim()) { flush(); continue; }
+      if (fence) {
+        flush();
+        const stop = new RegExp("^ {0,3}" + fence[1][0] + "{" + fence[1].length + ",}\\s*$");
+        const content = [];
+        while (i < lines.length && !stop.test(lines[i])) content.push(lines[i++]);
+        if (i < lines.length) i++;
+        article.append(el("pre", { class: "reader-code" }, el("code", {}, content.join("\n"))));
+      } else if (summary) {
+        flush();
+        const end = detailEnds.get(start);
+        article.append(el("details", { class: "source-details" }, el("summary", {}, summary[1]),
+          el("pre", {}, lines.slice(i + 1, end).join("\n").trim())));
+        i = end + 1;
+      } else if (line.includes("|") && lines[i]?.includes("|") &&
+          cells(lines[i]).every((v) => /^:?-{3,}:?$/.test(v)) && cells(line).length === cells(lines[i]).length) {
+        flush();
+        const headers = cells(line), rows = el("tbody");
+        const table = el("table", {}, el("thead", {}, el("tr", {}, headers.map((v) => el("th", { scope: "col" }, inline(v))))), rows);
+        i++;
+        while (i < lines.length && lines[i].includes("|") && cells(lines[i]).length === headers.length)
+          rows.append(el("tr", {}, cells(lines[i++]).map((v) => el("td", {}, inline(v)))));
+        article.append(el("div", { class: "reader-table", tabindex: "0" }, table));
+      } else if (heading) {
+        flush();
+        article.append(el(heading[1].length <= 2 ? "h2" : "h3", {}, inline(heading[2])));
+      } else if (bullet) {
+        const tag = /^\d/.test(bullet[1]) ? "ol" : "ul";
+        if (!list || list.localName !== tag) { flush(); list = el(tag); article.append(list); }
+        list.append(el("li", {}, inline(bullet[2])));
+      } else {
+        list = null; paragraph.push(line);
+      }
+    }
+    flush();
     return article;
   }
   function showPage(id) {
@@ -498,7 +554,7 @@ function createFieldbookEditor(host = null) {
           "Remove page",
           () => {
             const sources = form.pages.filter(
-              (page) => page !== selected && F.pageLinks(page.body).some((link) => link.id === selected.id),
+              (page) => page !== selected && F.pageLinks(page.body).some((link) => (!link.library || link.library === book?.library) && link.id === selected.id),
             );
             const warning = sources.length
               ? "\nLinks to this page will need updating in " +

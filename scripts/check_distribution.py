@@ -18,6 +18,7 @@ REQUIRED = {
     "tfp_core_v4/fieldbook/portable.js", "tfp_core_v4/fieldbook/shelf.html",
     "tfp_core_v4/fieldbook/shelf.css", "tfp_core_v4/fieldbook/shelf_model.js",
     "tfp_core_v4/fieldbook/shelf_app.js", "tfp_core_v4/fieldbook/shelf_zip.js",
+    "tfp_core_v4/fieldbook/shelf_markdown.js", "tfp_core_v4/fieldbook/markdown_cli.js",
     "tfp_core_v4/fieldbook/shelf.py", "tfp_core_v4/fieldbook/shelf_cli.py",
     "tfp_core_v4/fieldbook/shelf-starters.json", "tfp_core_v4/fieldbook/SHELF.md",
     "tfp_core_v4/fieldbook/print_workshop.py", "tfp_core_v4/fieldbook/print-workshop.json",
@@ -34,6 +35,9 @@ def check_wheel(path: Path) -> None:
     with zipfile.ZipFile(path) as wheel:
         names = set(wheel.namelist())
     missing = REQUIRED - names
+    for notice in ("LICENSE", "NOTICE"):
+        if not any(".dist-info/" in name and name.rsplit("/", 1)[-1] == notice for name in names):
+            missing.add(notice)
     if missing:
         raise ValueError(f"Missing runtime files: {sorted(missing)}")
     for name in sorted(names):

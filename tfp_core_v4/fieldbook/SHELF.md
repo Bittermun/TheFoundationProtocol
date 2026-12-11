@@ -11,6 +11,27 @@ Open **Open Shelf.html** in your browser. This one file contains every book, its
 
 The original on disk stays available. The browser attempts to keep unsaved shelf changes across a reload in the same tab. Browser storage limits vary. Download your collection to keep a durable copy. A book’s **Share edition** control exports that one book.
 
+## Bring a Markdown collection
+
+Choose **Import books**, then **Markdown folder or ZIP**. Select the folder containing your book folders, or a ZIP with the same layout. Enter your editor credit and review the incoming books. Each top-level folder becomes a book, each UTF-8 Markdown or text file becomes a page, and deeper folders supply section names. Files directly in the selected root form their own book. Longer books become ordered volumes of up to 32 pages. A folded metadata block retains source details for pages that start with front matter.
+
+Use ordinary file links such as `[Soil reading](../Garden/soil.md)`. When the target file is present, the shelf connects the pages, including destinations in another book or volume. External URLs, images and unsupported targets stay as text. The review reports the source-file count, connected references and unresolved file links. The original files stay on disk.
+
+## Work in your own text editor
+
+1. Choose the arrow beside **Download collection**, then **Download Markdown project**. Extract it. **Open Markdown Project.html** opens the saved shelf. The `books/` folders contain Markdown you can edit with a text editor.
+2. Change the first `#` heading to retitle a page. Keep the `__ID` at the end of existing folder and file names. Add a plain `.md` file for a new page or a sibling folder under `books/` for a new book. Omitted original pages stay in their book. Use the book editor for deliberate deletion or reordering.
+3. Keep `fieldbook-base.shelf.json` with the project. Choose the whole extracted project in **Import books**, or zip its contents and choose that ZIP. A changed book becomes a child of the exported edition. Unchanged pages retain their identities. If another editor has changed the same book, use **Review both versions** to combine the changes.
+4. Apply the reviewed books, then **Download collection** for the next reader. Export a new Markdown project when you want another editable folder based on the combined edition.
+
+The developer kit also includes an optional local converter for Node 22 or later. It uses the same Markdown importer as the browser. From the extracted kit, these commands create a shelf from a folder, render the reader with Python, and export the files for another editor.
+
+```sh
+node fieldbook/markdown_cli.js import "Club notes" --editor "Ari" --out club.shelf.json
+python -m fieldbook shelf build --from club.shelf.json --out Club.html
+node fieldbook/markdown_cli.js export Club.html --out Club-Markdown.zip
+```
+
 **Compare books** opens the current editions side by side. Select two books to see changes in page text, section, title and reading order, plus pages that only one book contains. Pages are paired by their stable IDs, including after a remix. Expand a changed page to read the wording in both books. **Include unchanged pages** shows their shared material.
 
 ## Host the print workshop

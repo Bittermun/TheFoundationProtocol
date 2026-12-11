@@ -428,6 +428,14 @@ textarea {
 .prose {
   font: 1.15rem/1.66 var(--serif);
 }
+.prose .reader-code, .prose .source-details pre {
+  max-height: 28rem; overflow: auto; white-space: pre-wrap; overflow-wrap: anywhere;
+}
+.prose .reader-table { max-width: 100%; overflow-x: auto; margin: 1rem 0; }
+.prose table { border-collapse: collapse; width: 100%; font: .93rem/1.5 var(--sans, sans-serif); }
+.prose th, .prose td { padding: .45rem .65rem; text-align: start; vertical-align: top; border-bottom: 1px solid currentColor; }
+.prose .source-details { margin: .65rem 0; font-size: .95rem; }
+.prose summary { cursor: pointer; }
 .prose .page-link {
   color: var(--green);
   text-decoration: underline;

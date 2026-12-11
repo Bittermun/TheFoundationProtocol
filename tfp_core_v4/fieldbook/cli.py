@@ -19,7 +19,7 @@ STARTER = ASSETS / "starter.json"
 KIT_FILES = ("__init__.py", "__main__.py", "edition.py", "cli.py", "starter.json",
              "shell.html", "style.css", "book.js", "app.js", "portable.js", "GUIDE.md",
              "shelf.py", "shelf_cli.py", "shelf-starters.json", "shelf.html", "shelf.css",
-             "shelf_model.js", "shelf_zip.js", "shelf_app.js", "SHELF.md",
+             "shelf_model.js", "shelf_zip.js", "shelf_markdown.js", "markdown_cli.js", "shelf_app.js", "SHELF.md",
              "print_workshop.py", "print-workshop.json")
 
 
@@ -63,7 +63,7 @@ def render(book, licenses, *, collection=None):
                       SHELFVIEW=asset("shelf.html"), BOOKHIDDEN=" hidden",
                       SHELFDATA=shelf.TAG + data_block(collection) + "</script>",
                       SHELFSCRIPTS="\n".join("<script data-shelf-only>" + asset(f) + "</script>"
-                                             for f in ("shelf_model.js", "shelf_zip.js", "shelf_app.js")))
+                                             for f in ("shelf_model.js", "shelf_zip.js", "shelf_markdown.js", "shelf_app.js")))
     return re.sub(r"@@([A-Z]+)@@", lambda m: values[m[1]], asset("shell.html"))
 
 

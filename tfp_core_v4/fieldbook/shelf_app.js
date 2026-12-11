@@ -37,6 +37,10 @@ async function openFieldbookShelf() {
     get collection() {
       return shelf.collection;
     },
+    hasPage(library, id) {
+      const target = shelf.books.find((b) => b.library === library);
+      return !!target && F.head(target).pages.some(([page]) => page === id);
+    },
     newBook: () => go("new"),
     home: () => go("shelf"),
     navigate: (key) => go(active === "new" ? "new" : active + "/" + key),
@@ -132,28 +136,34 @@ async function openFieldbookShelf() {
     if (!readyToShare()) return;
     const status = p("The ZIP includes the entire shelf and separate copies of each book.", "muted");
     status.setAttribute("role", "status");
-    const exportZip = btn(
-      "Download sharing ZIP",
+    function archiveButton(label, markdown) {
+      const action = btn(
+      label,
       async () => {
-        exportZip.disabled = true;
+        action.disabled = true;
         const copy = shelf;
         try {
-          const blob = await FieldbookZip.make(copy, (path) => {
-            if (!dialog.open || !exportZip.isConnected) throw new Error("Download canceled.");
+          const progress = (path) => {
+            if (!dialog.open || !action.isConnected) throw new Error("Download canceled.");
             status.textContent = "Packing " + path;
-          });
-          if (!dialog.open || !exportZip.isConnected) return;
-          FieldbookFiles.saveBlob(blob, FieldbookFiles.filename(copy, true) + ".zip");
+          };
+          const blob = markdown ? await FieldbookZip.write(
+            FieldbookMarkdown.entries(copy, FieldbookFiles.html(copy, true)), progress,
+          ) : await FieldbookZip.make(copy, progress);
+          if (!dialog.open || !action.isConnected) return;
+          FieldbookFiles.saveBlob(blob, FieldbookFiles.filename(copy, true) + (markdown ? "-markdown.zip" : ".zip"));
           dialog.close();
           markDownloaded(copy.head);
         } catch (e) {
-          if (dialog.open && exportZip.isConnected) report(e);
+          if (dialog.open && action.isConnected) report(e);
         } finally {
-          exportZip.disabled = false;
+          action.disabled = false;
         }
       },
-      { class: "primary" },
+      { class: markdown ? "" : "primary" },
     );
+      return action;
+    }
     modal(
       "Share the collection",
       p(shelf.title, "chapter-title"),
@@ -161,7 +171,8 @@ async function openFieldbookShelf() {
       el(
         "div",
         { class: "actions" },
-        exportZip,
+        archiveButton("Download sharing ZIP", false),
+        archiveButton("Download Markdown project", true),
         btn("Download HTML", () => {
           dialog.close();
           share();
@@ -296,6 +307,9 @@ async function openFieldbookShelf() {
       matched.splitText(range[1] - range[0]);
       const mark = el("mark", { class: "shelf-found" }, matched.data);
       matched.replaceWith(mark);
+      for (let parent = mark.parentElement; parent; parent = parent.parentElement) {
+        if (parent.tagName === "DETAILS") parent.open = true;
+      }
       mark.scrollIntoView({ block: "center" });
       break;
     }
@@ -754,9 +768,14 @@ async function openFieldbookShelf() {
         const zipped = /\.zip$/i.test(file.name);
         if (!zipped && file.size > S.maxFileBytes)
           throw new Error("This file exceeds the shelf input limit.");
-        const raw = S.parseInput(
-          zipped ? await FieldbookZip.read(file, S.maxFileBytes) : await file.text(),
-        );
+        const index = zipped && await FieldbookZip.open(file);
+        if (!dialog.open || !input.isConnected) return;
+        if (index && !index.some((e) => ["Open Shelf.html", "Open Fieldbook.html"].includes(e.path)) &&
+            index.some((e) => /\.(md|markdown|txt)$/i.test(e.path))) {
+          markdownImport(file);
+          return;
+        }
+        const raw = S.parseInput(zipped ? await FieldbookZip.read(file, S.maxFileBytes, index) : await file.text());
         const whole = raw?.format === S.format;
         const incoming = whole ? (await S.validate(raw)).books : [await F.validate(raw)];
         if (dialog.open && input.isConnected) reviewBatch(incoming, whole ? raw.title : file.name);
@@ -775,9 +794,71 @@ async function openFieldbookShelf() {
         "Choose a Fieldbook or an entire shelf as HTML, JSON or a Fieldbook ZIP. Review the changes before adding them.",
       ),
       el("label", { class: "field" }, "Book or shelf file", input),
+      btn("Markdown folder or ZIP", () => markdownImport()),
     );
   }
-  function reviewBatch(incoming, sourceName) {
+  function markdownImport(initialZip = null) {
+    let selection = initialZip ? { file: initialZip } : null;
+    const status = p(initialZip ? initialZip.name : "Choose a folder or a ZIP of notes.", "mini");
+    status.setAttribute("role", "status");
+    const directory = el("input", { type: "file", webkitdirectory: true, multiple: true, "aria-label": "Markdown folder" });
+    const zip = el("input", { type: "file", accept: ".zip", "aria-label": "Markdown ZIP" });
+    directory.onchange = () => {
+      if (!directory.files.length) return;
+      selection = { files: Array.from(directory.files) };
+      zip.value = ""; status.textContent = directory.files.length + " files selected.";
+    };
+    zip.onchange = () => {
+      if (!zip.files.length) return;
+      selection = { file: zip.files[0] };
+      directory.value = ""; status.textContent = zip.files[0].name;
+    };
+    let editor = "", note = "Import the Markdown collection.";
+    const review = btn("Review Markdown books", async () => {
+      if (!selection) return report(new Error("Choose a Markdown folder or ZIP."));
+      try {
+        F.short(editor.trim(), 120, "editor credit");
+        F.short(note.trim(), 240, "change note");
+        review.disabled = directory.disabled = zip.disabled = true;
+        let entries, rootName;
+        if (selection.file) {
+          rootName = selection.file.name.replace(/\.zip$/i, "");
+          entries = await FieldbookZip.open(selection.file);
+        } else {
+          rootName = selection.files[0].webkitRelativePath.split("/")[0];
+          entries = selection.files.map((f) => ({
+            path: f.webkitRelativePath.slice(rootName.length + 1), size: f.size,
+            read: async () => new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer()),
+          }));
+        }
+        const result = await FieldbookMarkdown.importNotes(entries, {
+          editor, note, rootName, zipped: !!selection.file,
+          progress: (path) => {
+            if (!review.isConnected || !dialog.open) throw new Error("Import canceled.");
+            status.textContent = "Reading " + path;
+          },
+        });
+        if (!dialog.open || !review.isConnected) return;
+        const c = result.counts;
+        const summary = [counted(c.files, "source file"), counted(c.added, "new book"),
+          counted(c.revised, "revised book"), counted(c.connected, "linked reference")];
+        if (c.kept) summary.push(counted(c.kept, "absent page") + " retained from the base");
+        if (c.unresolved) summary.push(counted(c.unresolved, "unresolved file link") + " kept as text");
+        if (c.ignored) summary.push(counted(c.ignored, "other file") + " skipped");
+        reviewBatch(result.books, result.base?.title || result.rootName, summary.join(" · "));
+      } catch (err) {
+        if (dialog.open && review.isConnected) report(err);
+      } finally { review.disabled = directory.disabled = zip.disabled = false; }
+    }, { class: "primary" });
+    modal("Import Markdown notes",
+      p("Each top-level folder becomes a book. Put one Markdown or text page in each file. Longer books split into volumes of 32 pages."),
+      el("label", { class: "field" }, "Markdown folder", directory),
+      el("label", { class: "field" }, "Markdown ZIP", zip),
+      field("Credit this editor", editor, (v) => editor = v, { maxlength: 120 }),
+      field("What changed?", note, (v) => note = v, { maxlength: 240 }),
+      status, review);
+  }
+  function reviewBatch(incoming, sourceName, importSummary = "") {
     const expected = shelf.head;
     const rows = incoming.map((book) => {
       const plan = S.classify(shelf.books, book);
@@ -908,6 +989,7 @@ async function openFieldbookShelf() {
       modal(
         "Review incoming books",
         p(sourceName, "chapter-title"),
+        ...(importSummary ? [p(importSummary, "mini")] : []),
         count,
         ...cards,
         ...(localOnly.length

@@ -43,6 +43,7 @@ jobs:
         run: |
           node --test tests/fieldbook_merge.test.cjs
           node --test tests/fieldbook_shelf.test.cjs
+          node --test tests/fieldbook_markdown.test.cjs
           python -m pytest -q tests/test_fieldbook_shelf.py
           python -I -m tfp_core_v4.cli fieldbook bundle --out Fieldbook-Developer-Kit.zip
           python -m zipfile -e Fieldbook-Developer-Kit.zip "$RUNNER_TEMP/fieldbook-kit"
@@ -51,6 +52,7 @@ jobs:
           python -I -m tfp_core_v4.cli fieldbook shelf bundle --out Fieldbook-Shelf-Developer-Kit.zip
           python -m zipfile -e Fieldbook-Shelf-Developer-Kit.zip "$RUNNER_TEMP/shelf-kit"
           python scripts/check_fieldbook_shelf.py "$RUNNER_TEMP/shelf-kit/Open Shelf.html" --out "$RUNNER_TEMP/shelf-check"
+          python scripts/check_fieldbook_markdown.py "$RUNNER_TEMP/shelf-kit/Open Shelf.html" --out "$RUNNER_TEMP/markdown-check"
           python -I -m tfp_core_v4.cli fieldbook shelf bundle --starter print-workshop --out Two-Clue-Print-Shop-Developer-Kit.zip
           python -m zipfile -e Two-Clue-Print-Shop-Developer-Kit.zip "$RUNNER_TEMP/print-workshop"
           python scripts/check_fieldbook_workshop.py "$RUNNER_TEMP/print-workshop/Open Shelf.html" --out "$RUNNER_TEMP/print-workshop-check"
