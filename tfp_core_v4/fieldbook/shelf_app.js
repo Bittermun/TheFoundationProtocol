@@ -216,9 +216,10 @@ async function openFieldbookShelf() {
   const bookRoute = (book, key = "contents") => "book/" + book.library + "/" + key;
   function cover(book, i) {
     const rev = F.head(book);
+    const language = rev.language === "und" ? "" : " · " + rev.language.toUpperCase();
     return el(
       "article",
-      { class: "shelf-card" },
+      { class: "shelf-card", "data-library": book.library },
       btn("", () => go(bookRoute(book)), {
         class: "jacket palette-" + (i % 5),
         "aria-label": "Open " + rev.title,
@@ -227,7 +228,7 @@ async function openFieldbookShelf() {
       el(
         "div",
         { class: "card-tools" },
-        p(counted(rev.pages.length, "page") + " · " + rev.language.toUpperCase(), "mini"),
+        p(counted(rev.pages.length, "page") + language, "mini"),
         el(
           "div",
           { class: "actions" },
@@ -334,7 +335,7 @@ async function openFieldbookShelf() {
       type: "search",
       id: "shelf-search",
       "aria-label": "Search the collection",
-      placeholder: "Search books, pages and notes",
+      placeholder: "Search books and pages",
       value: query,
     });
     const scope = el(
@@ -374,6 +375,7 @@ async function openFieldbookShelf() {
       list.append(p("Your shelf is empty. Create a book or import one to start the collection.", "empty"));
     function update() {
       const searching = !!query.trim() || !!filter;
+      main.classList.toggle("has-results", searching);
       matches.hidden = !searching;
       list.hidden = searching;
       if (!searching) return;
@@ -390,10 +392,17 @@ async function openFieldbookShelf() {
             "aria-label": "Open " + label + (hit.page ? " in " + rev.title : ""),
           });
           const detail = hit.page ? rev.title + " · " + hit.page.article.section : "Book · " + rev.editor;
+          const snippet = hit.snippet || rev.summary;
+          const preview = el("span", { class: "hit-snippet", dir: "auto" });
+          const match = S.locate(snippet, query);
+          if (match) {
+            const [start, end] = match;
+            preview.append(snippet.slice(0, start), el("mark", { class: "shelf-found" }, snippet.slice(start, end)), snippet.slice(end));
+          } else preview.textContent = snippet;
           b.append(
             el("span", { class: "mini", dir: "auto" }, detail),
             el("strong", { dir: "auto" }, label),
-            el("span", { class: "hit-snippet", dir: "auto" }, hit.snippet || rev.summary),
+            preview,
           );
           return b;
         }),

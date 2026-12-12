@@ -66,6 +66,19 @@ function shelf(books = []) {
   );
 }
 
+test("a numeric search term does not match the middle of a source hash or a longer number", async () => {
+  const unrelated = await book("indexed_commit: c57647ad\nCodes last five minutes.\nRead auth.ts:47.\n147 minutes");
+  const actual = await book("indexed_commit: c57647ad\nWait for 47 minutes.");
+  const index = S.index([unrelated, actual]);
+  const hits = S.search(index, "47 minutes");
+  assert.deepEqual(hits.map(hit => hit.book.library), [actual.library]);
+  assert.equal(hits[0].snippet, "Wait for 47 minutes.");
+  assert.equal(S.search(index, "57647").length, 2);
+  assert.equal(S.locate("c57647ad", "47 minutes"), null);
+  assert.deepEqual(S.locate("45 minutes, then 47.", "47 minutes"), [17, 19]);
+  assert.deepEqual(S.locate("147 minutes or 47 minutes", "47 minutes"), [15, 25]);
+});
+
 test("order, identities and metadata define the shelf, and input must be intact", async () => {
   assert.equal((await S.validate(await shelf())).books.length, 0);
   const a = await book(),

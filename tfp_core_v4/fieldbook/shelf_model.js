@@ -88,6 +88,20 @@ const FieldbookShelf = ((F) => {
   }
 
   const fold = (s) => s.normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase();
+  // Preserve fragment lookup for a lone identifier. A number in a multiword
+  // search should not match the middle of a hash or a longer reading.
+  function position(text, term, multiple) {
+    let at = text.indexOf(term);
+    if (!multiple || at === -1) return at;
+    const checkLeft = /^\d+(?:\s|$)/.test(term);
+    const checkRight = /(?:^|\s)\d+$/.test(term);
+    const alphanumeric = /[\p{L}\p{N}]/u;
+    while (at >= 0 && ((checkLeft && alphanumeric.test(text[at - 1] ?? "")) ||
+      (checkRight && alphanumeric.test(text[at + term.length] ?? "")))) {
+      at = text.indexOf(term, at + 1);
+    }
+    return at;
+  }
   function index(books) {
     return books.map((book) => {
       const revision = F.head(book);
@@ -107,48 +121,64 @@ const FieldbookShelf = ((F) => {
   function search(indexed, query, library = "") {
     const words = [...new Set(fold(query.trim()).split(/\s+/).filter(Boolean))];
     if (!words.length) return [];
+    const has = (text, word) => position(text, word, words.length > 1) >= 0;
+    const withNumber = words.length > 1 && words.some(w => /^\d+$/.test(w));
     const hits = [];
     for (const entry of indexed) {
       const { book } = entry;
       if (library && book.library !== library) continue;
       const bookText = [entry.title, entry.summary, entry.editor].join("\n");
-      if (words.every((w) => bookText.includes(w)))
-        hits.push({ book, score: words.every((w) => entry.title.includes(w)) ? 16 : 7 });
+      const matchesTitle = words.every(w => has(entry.title, w));
+      if (words.every((w) => has(bookText, w)))
+        hits.push({ book, score: matchesTitle ? 16 : 7 });
       for (const page of entry.pages) {
         const fields = [page.title, page.section, page.body];
-        if (!words.every((w) => fields.some((f) => f.includes(w)) || entry.title.includes(w))) continue;
+        if (!words.every((w) => fields.some((f) => has(f, w)) || has(entry.title, w))) continue;
         // A match on the book title alone already has a book result.
-        if (!words.some((w) => fields.some((f) => f.includes(w)))) continue;
+        if (!words.some((w) => fields.some((f) => has(f, w)))) continue;
         const score = words.reduce(
           (n, w) =>
-            n + (page.title.includes(w) ? 6 : page.section.includes(w) ? 3 : page.body.includes(w) ? 2 : 0),
+            n + (has(page.title, w) ? 6 : has(page.section, w) ? 3 : has(page.body, w) ? 2 : 0),
           0,
         );
-        const line =
-          page.text.split(/\r?\n/).find((s) => words.some((w) => fold(s).includes(w))) || page.text;
-        hits.push({ book, page, score, snippet: line.length <= 170 ? line : excerpt(line, words) });
+        // For a reading such as "47 minutes", a line reference in one
+        // paragraph and a unit in another are unrelated. Keep the book
+        // title as scope unless it already supplies the whole answer.
+        const lines = page.text.split(/\r?\n/);
+        let line;
+        if (withNumber) {
+          const required = words.filter(w => !has(page.title, w) && !has(page.section, w) &&
+            (matchesTitle || !has(entry.title, w)));
+          line = lines.find(s => {
+            const normalized = fold(s);
+            return required.every(w => has(normalized, w));
+          });
+          if (line === undefined) continue;
+        }
+        line ||= lines.find(s => words.some(w => has(fold(s), w))) || page.text;
+        hits.push({ book, page, score, snippet: line.length <= 170 ? line : excerpt(line, query) });
       }
     }
     return hits.sort((a, b) => b.score - a.score);
   }
-  function excerpt(line, words) {
-    const normalized = fold(line);
-    const at = Math.min(...words.map((w) => normalized.indexOf(w)).filter((i) => i >= 0));
-    const start = Number.isFinite(at) ? Math.max(0, at - 50) : 0;
+  function excerpt(line, query) {
+    const at = locate(line, query)?.[0] ?? 0;
+    const start = Math.max(0, at - 50);
     return (start ? "…" : "") + line.slice(start, start + 165) + (start + 165 < line.length ? "…" : "");
   }
   function locate(text, query) {
     const normalized = fold(text),
       phrase = fold(query).trim();
     if (!phrase) return null;
-    let at = normalized.indexOf(phrase),
+    const multiple = /\s/.test(phrase);
+    let at = position(normalized, phrase, multiple),
       length = phrase.length;
     if (at < 0) {
       const matches = phrase
         .split(/\s+/)
-        .map((word) => ({ at: normalized.indexOf(word), length: word.length }))
+        .map(word => ({ at: position(normalized, word, multiple), length: word.length, number: /^\d+$/.test(word) }))
         .filter((m) => m.at >= 0)
-        .sort((a, b) => a.at - b.at || b.length - a.length);
+        .sort((a, b) => Number(b.number) - Number(a.number) || a.at - b.at || b.length - a.length);
       if (!matches.length) return null;
       ({ at, length } = matches[0]);
     }
