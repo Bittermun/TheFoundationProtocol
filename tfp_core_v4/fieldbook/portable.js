@@ -45,7 +45,7 @@ const FieldbookUI = (() => {
         result.replaceChildren(
           el("h3", {}, heading),
           el("bdi", { class: "copy-file" }, file.name),
-          ...nodes,
+          ...nodes.filter((node) => node != null),
         );
         result.focus({ preventScroll: true });
         result.scrollIntoView({ block: "nearest" });

@@ -80,6 +80,7 @@ def check(source, out, engine, channel, workshop=None):
         result = page.locator(".copy-result")
         expect(result.locator("h3")).to_have_text(expected)
         expect(result.locator(".copy-file")).to_have_text(path.name)
+        assert "null" not in result.inner_text().splitlines()
         if detail:
             expect(result).to_contain_text(detail)
         attempts.append({"file": path.name, "result": result.inner_text()})
