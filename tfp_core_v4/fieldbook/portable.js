@@ -25,7 +25,45 @@ const FieldbookUI = (() => {
     input.value = value;
     return el("label", { class: "field" }, label, input);
   }
-  return { el, btn, p, field };
+  // The native picker remains keyboard accessible. The result keeps the
+  // complete filename visible, including on narrow screens.
+  function copyPicker(label, accept, check) {
+    const input = el("input", { type: "file", accept, "aria-label": label });
+    const result = el("div", { class: "copy-result", role: "status", tabindex: "-1" });
+    const area = el("div", { class: "copy-control" },
+      el("label", { class: "copy-picker" }, input, el("span", {}, label)), result);
+    const current = () => !!input.closest("dialog[open]") && input.isConnected;
+    input.onchange = async () => {
+      const file = input.files[0];
+      if (!file) return;
+      input.disabled = true;
+      result.removeAttribute("data-state");
+      result.replaceChildren("Checking “" + file.name + "”…");
+      const show = (state, heading, ...nodes) => {
+        if (!current()) return;
+        result.dataset.state = state;
+        result.replaceChildren(
+          el("h3", {}, heading),
+          el("bdi", { class: "copy-file" }, file.name),
+          ...nodes,
+        );
+        result.focus({ preventScroll: true });
+        result.scrollIntoView({ block: "nearest" });
+      };
+      try {
+        await check(file, current, show);
+      } catch (e) {
+        show("error", "Couldn’t check this file", p(e instanceof SyntaxError
+          ? "Choose a complete Fieldbook download. The saved data could not be read."
+          : e.message || String(e)));
+      } finally {
+        input.disabled = false;
+        input.value = "";
+      }
+    };
+    return area;
+  }
+  return { el, btn, p, field, copyPicker };
 })();
 
 const FieldbookFiles = (() => {
@@ -54,6 +92,50 @@ const FieldbookFiles = (() => {
     link.remove();
     setTimeout(() => URL.revokeObjectURL(url), 60000);
   }
+  // Keep the original file's recovery separate from a renamed duplicate
+  // opened in the same tab. Updating a copy never changes the embedded data.
+  function recovery(kind, head) {
+    const key = "tfp-" + kind + "-draft/" + head + "/" + location.pathname;
+    return {
+      read() {
+        try {
+          return JSON.parse(sessionStorage.getItem(key));
+        } catch {
+          return null;
+        }
+      },
+      keep(data) {
+        try {
+          if (data) sessionStorage.setItem(key, JSON.stringify(data));
+          else sessionStorage.removeItem(key);
+          return true;
+        } catch {
+          // An older, smaller version should never masquerade as the latest save.
+          try {
+            sessionStorage.removeItem(key);
+          } catch {
+            /* Storage can be entirely disabled. */
+          }
+          return false;
+        }
+      },
+    };
+  }
+  function htmlBlob(data, shelf = false) {
+    return new Blob([html(data, shelf)], { type: "text/html;charset=utf-8" });
+  }
+  async function sameBytes(file, expected) {
+    if (file.size !== expected.size) return false;
+    const chunk = 256 * 1024;
+    for (let start = 0; start < file.size; start += chunk) {
+      const [a, b] = await Promise.all(
+        [file, expected].map((blob) => blob.slice(start, start + chunk).arrayBuffer()),
+      );
+      const other = new Uint8Array(b);
+      if (new Uint8Array(a).some((byte, i) => byte !== other[i])) return false;
+    }
+    return true;
+  }
   function filename(data, shelf) {
     const title = shelf ? data.title : Fieldbook.head(data).title;
     const slug =
@@ -74,7 +156,7 @@ const FieldbookFiles = (() => {
         name + (shelf ? ".shelf.json" : ".fieldbook.json"),
         "application/json",
       );
-    else save(html(data, shelf), name + ".html", "text/html");
+    else saveBlob(htmlBlob(data, shelf), name + ".html");
   }
-  return { capture, html, download, saveBlob, filename };
+  return { capture, html, htmlBlob, download, saveBlob, filename, recovery, sameBytes };
 })();

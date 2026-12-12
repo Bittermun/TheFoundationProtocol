@@ -11,9 +11,11 @@ async function openFieldbookShelf() {
     dialog = by("shelf-panel"),
     body = by("shelf-panel-body");
   const original = await S.validate(JSON.parse(by("shelf-data").textContent));
-  const recoveryKey = "tfp-shelf-draft/" + original.head;
+  const recovery = FieldbookFiles.recovery("shelf", original.head);
   let shelf = original,
-    downloadedHead = original.head,
+    verifiedHead = original.head,
+    recoveryFailed = false,
+    invalidRecovery = false,
     recovering = false;
   let route = "",
     active = "",
@@ -21,16 +23,13 @@ async function openFieldbookShelf() {
     filter = "",
     shown = 30;
   try {
-    const draft = sessionStorage.getItem(recoveryKey);
+    const draft = recovery.read();
     if (draft) {
-      const candidate = await S.validate(JSON.parse(draft));
-      if (candidate.collection === original.collection) {
-        shelf = candidate;
-        recovering = true;
-      }
+      shelf = await S.restoreDraft(original, draft);
+      recovering = true;
     }
   } catch {
-    /* The copy embedded in the file is usable if browser storage is unavailable. */
+    invalidRecovery = true;
   }
   let catalog = S.index(shelf.books);
   const editor = createFieldbookEditor({
@@ -41,7 +40,7 @@ async function openFieldbookShelf() {
       const target = shelf.books.find((b) => b.library === library);
       return !!target && F.head(target).pages.some(([page]) => page === id);
     },
-    newBook: () => go("new"),
+    newBook: startBook,
     home: () => go("shelf"),
     navigate: (key) => go(active === "new" ? "new" : active + "/" + key),
     async acceptBook(next) {
@@ -49,7 +48,7 @@ async function openFieldbookShelf() {
       query = "";
       filter = "";
       updateSaveState(
-        "Saved “" + F.head(next).title + "” to the shelf. Download the collection to keep this version.",
+        "Saved “" + F.head(next).title + "” in this tab. Download the collection to keep your edits.",
       );
     },
   });
@@ -76,13 +75,19 @@ async function openFieldbookShelf() {
     target.prepend(note);
     note.focus();
   }
-  function updateSaveState(message = "") {
+  function updateSaveState(message = "", check = false) {
     const bar = by("shelf-save-state");
-    const pending = shelf.head !== downloadedHead;
+    const pending = shelf.head !== verifiedHead;
     bar.hidden = !pending && !message;
-    bar.textContent =
-      message ||
-      (pending ? "Your collection has changes. Download it to keep and pass on this version." : "");
+    bar.replaceChildren(
+      el("span", {}, message || "This tab has changes. Download the collection to keep them."),
+    );
+    if (pending && recoveryFailed)
+      bar.prepend(el("strong", {}, "Tab recovery unavailable. Keep this tab open until you check a file."));
+    if (check) bar.append(btn("Check saved file", checkCopy));
+  }
+  function preserveChanges() {
+    recoveryFailed = !recovery.keep(shelf.head === verifiedHead ? null : S.recoveryDraft(original, shelf));
   }
   async function changeShelf(changes, expected = shelf.head) {
     if (shelf.head !== expected)
@@ -92,11 +97,7 @@ async function openFieldbookShelf() {
     shelf = next;
     catalog = S.index(shelf.books);
     if (filter && !shelf.books.some((b) => b.library === filter)) filter = "";
-    try {
-      sessionStorage.setItem(recoveryKey, JSON.stringify(shelf));
-    } catch {
-      /* larger files require a download */
-    }
+    preserveChanges();
     updateSaveState();
   }
   function readyToShare() {
@@ -119,18 +120,107 @@ async function openFieldbookShelf() {
   }
   function share() {
     if (!readyToShare()) return;
-    FieldbookFiles.download(shelf, { shelf: true });
-    markDownloaded(shelf.head);
+    requestCopy(FieldbookFiles.htmlBlob(shelf, true), ".html");
   }
-  function markDownloaded(head) {
-    if (head !== shelf.head) return;
-    downloadedHead = head;
-    try {
-      sessionStorage.removeItem(recoveryKey);
-    } catch {
-      /* optional storage */
+  function requestCopy(blob, suffix) {
+    const name = FieldbookFiles.filename(shelf, true) + suffix;
+    FieldbookFiles.saveBlob(blob, name);
+    // A browser can cancel or rename the download. Only checking an actual
+    // file can retire the tab's recovery copy and navigation warning.
+    updateSaveState("Requested “" + name + "”. Check the saved file before closing this tab.", true);
+  }
+  function makeArchive(copy, markdown, progress) {
+    return markdown
+      ? FieldbookZip.write(FieldbookMarkdown.entries(copy, FieldbookFiles.html(copy, true)), progress)
+      : FieldbookZip.make(copy, progress);
+  }
+  function differences(comparison) {
+    const labels = {
+      tabOnly: "Only in this tab",
+      fileOnly: "Only in the file",
+      included: "Newer in this tab",
+      advance: "Newer in the file",
+      merge: "Both copies changed",
+      incompatible: "Different histories",
+    };
+    const names = { collection: "Collection ID", title: "Shelf title", description: "Description" };
+    const list = el("ul", { class: "copy-differences" });
+    for (const key of comparison.metadata) list.append(el("li", {}, names[key] + " differs."));
+    if (comparison.orderChanged) list.append(el("li", {}, "The shared books are in a different order."));
+    for (const { kind, here, there } of comparison.books) {
+      const item = el("li", {}, el("strong", {}, labels[kind]));
+      for (const book of [here, there]) {
+        if (!book) continue;
+        const r = F.head(book);
+        const label = here && there ? (book === here ? "Tab · " : "File · ") : "";
+        item.append(
+          p(label + r.title + " · " + book.head.slice(0, 10)),
+          p(r.editor + " · " + r.note, "muted"),
+        );
+      }
+      list.append(item);
     }
-    updateSaveState("Collection download requested. Open the new copy to continue from this version.");
+    return list;
+  }
+  function checkCopy() {
+    if (!readyToShare()) return;
+    const copy = shelf;
+    const picker = FieldbookUI.copyPicker(
+      "Choose a saved collection", ".html,.zip,.json",
+      async (file, current, show) => {
+        const zipped = /\.zip$/i.test(file.name);
+        if (!zipped && file.size > S.maxFileBytes) throw new Error("This file exceeds the shelf input limit.");
+        const entry = zipped && FieldbookZip.rootEdition(await FieldbookZip.open(file), true);
+        if (zipped && !entry) throw new Error("Choose a shelf ZIP or its extracted collection HTML.");
+        const raw = S.parseInput(entry ? await entry.read(S.maxFileBytes) : await file.text());
+        if (raw?.format !== S.format) throw new Error("Choose the whole collection, including all its books.");
+        const saved = await S.validate(raw);
+        if (!current() || shelf !== copy) return;
+        const comparison = S.compareShelves(copy, saved);
+        const markdown = entry?.path === "Open Markdown Project.html";
+        if (!comparison.same) {
+          const summary = p("File edition " + saved.head.slice(0, 10) + ". Both copies are unchanged.");
+          const review = btn("Review returned books", () => {
+            if (shelf !== copy) return report(new Error("The shelf changed. Check the file again."));
+            reviewBatch(saved.books, saved.title);
+          });
+          const actions = el("div", { class: "actions" });
+          if (comparison.books.some((b) => b.there && b.kind !== "included")) actions.append(review);
+          if (markdown) actions.append(btn("Review Markdown files", () => markdownImport(file)));
+          show("different", "Different collection versions", summary, actions, differences(comparison));
+          return;
+        }
+        let expected;
+        if (entry?.path === "Open Shelf.html" || markdown) expected = await makeArchive(copy, markdown);
+        else if (!zipped && /\.html$/i.test(file.name)) expected = FieldbookFiles.htmlBlob(copy, true);
+        if (!expected || !(await FieldbookFiles.sameBytes(file, expected))) {
+          let why = "The full file differs from a fresh download. Use Download collection and check the new HTML.";
+          if (entry?.path === "Garage-Library.html")
+            why = "The workshop contains this shelf. This check covers the books only. Open the rule review separately.";
+          else if (/\.json$/i.test(file.name))
+            why = "This source file contains the books. Use Download collection for a copy with the reader and editor.";
+          else if (markdown)
+            why = "The saved shelf matches. The ZIP differs. Review the loose Markdown files for new edits.";
+          show("partial", "Shelf contents match", p(why),
+            markdown ? btn("Review Markdown files", () => markdownImport(file)) : null);
+          return;
+        }
+        if (!current() || shelf !== copy) return;
+        verifiedHead = copy.head;
+        preserveChanges();
+        updateSaveState("Checked “" + file.name + "”. Open that copy to continue with this edition.");
+        show("exact", "Exact copy",
+          p("The entire file matches this tab’s download byte for byte."),
+          p(entry ? "Extract the ZIP and open " + entry.path + " to continue." :
+            "Open this HTML to continue, or pass it on as the whole collection."));
+      },
+    );
+    modal(
+      "Check a copy",
+      p(copy.title + " · " + counted(copy.books.length, "book") + " · " + copy.head.slice(0, 10), "copy-edition"),
+      p("Compare an HTML, ZIP or JSON file with this tab. The file stays on this device."),
+      picker,
+    );
   }
   function shareOptions() {
     if (!readyToShare()) return;
@@ -138,30 +228,27 @@ async function openFieldbookShelf() {
     status.setAttribute("role", "status");
     function archiveButton(label, markdown) {
       const action = btn(
-      label,
-      async () => {
-        action.disabled = true;
-        const copy = shelf;
-        try {
-          const progress = (path) => {
-            if (!dialog.open || !action.isConnected) throw new Error("Download canceled.");
-            status.textContent = "Packing " + path;
-          };
-          const blob = markdown ? await FieldbookZip.write(
-            FieldbookMarkdown.entries(copy, FieldbookFiles.html(copy, true)), progress,
-          ) : await FieldbookZip.make(copy, progress);
-          if (!dialog.open || !action.isConnected) return;
-          FieldbookFiles.saveBlob(blob, FieldbookFiles.filename(copy, true) + (markdown ? "-markdown.zip" : ".zip"));
-          dialog.close();
-          markDownloaded(copy.head);
-        } catch (e) {
-          if (dialog.open && action.isConnected) report(e);
-        } finally {
-          action.disabled = false;
-        }
-      },
-      { class: markdown ? "" : "primary" },
-    );
+        label,
+        async () => {
+          action.disabled = true;
+          const copy = shelf;
+          try {
+            const progress = (path) => {
+              if (!dialog.open || !action.isConnected) throw new Error("Download canceled.");
+              status.textContent = "Packing " + path;
+            };
+            const blob = await makeArchive(copy, markdown, progress);
+            if (!dialog.open || !action.isConnected || copy !== shelf) return;
+            requestCopy(blob, markdown ? "-markdown.zip" : ".zip");
+            dialog.close();
+          } catch (e) {
+            if (dialog.open && action.isConnected) report(e);
+          } finally {
+            action.disabled = false;
+          }
+        },
+        { class: markdown ? "" : "primary" },
+      );
       return action;
     }
     modal(
@@ -213,6 +300,17 @@ async function openFieldbookShelf() {
     if (location.hash !== "#" + key) history.pushState(null, "", "#" + key);
     focusMain();
   }
+  function roomForBook() {
+    if (shelf.books.length < S.maxBooks) return true;
+    modal("This shelf is full",
+      p("All 64 spaces are in use. You can still edit existing books or import updates."),
+      p("Download and check the whole collection first. Then use Manage collection to make room or start an empty shelf."),
+      el("div", { class: "actions" }, btn("Manage collection", manage)));
+    return false;
+  }
+  function startBook() {
+    if (roomForBook()) go("new");
+  }
   const bookRoute = (book, key = "contents") => "book/" + book.library + "/" + key;
   function cover(book, i) {
     const rev = F.head(book);
@@ -239,7 +337,7 @@ async function openFieldbookShelf() {
           btn(
             "Remix",
             () =>
-              copyDialog(book, async (copy) => {
+              roomForBook() && copyDialog(book, async (copy) => {
                 await changeShelf({ books: S.put(shelf.books, copy) });
                 query = "";
                 filter = "";
@@ -365,10 +463,13 @@ async function openFieldbookShelf() {
           "div",
           { class: "actions" },
           shelf.books.length > 1 ? btn("Compare books", compareBooks) : null,
-          btn("Create a book", () => go("new")),
+          btn("Create a book", startBook),
           btn("Import books", startImport, { class: "primary" }),
         ),
       ),
+      shelf.books.length === S.maxBooks
+        ? p("All 64 book spaces are in use. You can edit existing books or import updates.", "info")
+        : null,
       cards,
     );
     if (!shelf.books.length)
@@ -447,7 +548,10 @@ async function openFieldbookShelf() {
         el(
           "div",
           {},
-          p(counted(shelf.books.length, "book") + " · " + counted(pages, "page"), "caps"),
+          el("div", { class: "shelf-facts" },
+            p(counted(shelf.books.length, "book") + " · " + counted(pages, "page"), "caps"),
+            btn("Check a copy", checkCopy, { class: "link" }),
+          ),
           el("h1", { dir: "auto" }, shelf.title),
           p(shelf.description, "shelf-description"),
         ),
@@ -779,7 +883,7 @@ async function openFieldbookShelf() {
           throw new Error("This file exceeds the shelf input limit.");
         const index = zipped && await FieldbookZip.open(file);
         if (!dialog.open || !input.isConnected) return;
-        if (index && !index.some((e) => ["Open Shelf.html", "Open Fieldbook.html"].includes(e.path)) &&
+        if (index && !FieldbookZip.rootEdition(index) &&
             index.some((e) => /\.(md|markdown|txt)$/i.test(e.path))) {
           markdownImport(file);
           return;
@@ -1061,12 +1165,14 @@ async function openFieldbookShelf() {
     if (!renderRoute(location.hash.slice(1) || "shelf")) history.pushState(null, "", "#" + route);
   });
   window.addEventListener("beforeunload", (e) => {
-    if (shelf.head !== downloadedHead) {
+    if (shelf.head !== verifiedHead) {
       e.preventDefault();
       e.returnValue = "";
     }
   });
   renderRoute(location.hash.slice(1) || "shelf");
   if (recovering)
-    updateSaveState("Recovered this tab’s collection changes. Download the collection to keep them.");
+    updateSaveState("Recovered this tab’s changes. Download or check your saved copy.", true);
+  if (invalidRecovery)
+    updateSaveState("The tab recovery copy could not be read. Showing the original collection.");
 }

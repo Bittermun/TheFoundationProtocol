@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: Apache-2.0 */
 "use strict";
-function createFieldbookEditor(host = null) {
+function createFieldbookEditor(host = null, original = null) {
   const F = Fieldbook;
   const { el, btn, p, field } = FieldbookUI;
   const by = (id) => document.getElementById(id);
@@ -18,6 +18,9 @@ function createFieldbookEditor(host = null) {
     search = "",
     toastTimer,
     draftTimer;
+  const recovery = original && FieldbookFiles.recovery("edition", original.head);
+  let pendingEdition = false;
+  let draftWarning = false;
 
   function notify(message) {
     by("notice").textContent = message;
@@ -29,7 +32,7 @@ function createFieldbookEditor(host = null) {
   }
   function error(message) {
     const host = panel.open ? panelBody : main;
-    host.querySelector(".error")?.remove();
+    host.querySelector(".error:not(#draft-warning)")?.remove();
     const item = el("p", { class: "error", role: "alert", tabindex: "-1" }, message);
     host.prepend(item);
     item.focus();
@@ -312,7 +315,8 @@ function createFieldbookEditor(host = null) {
     );
   }
   function draftKey() {
-    return "tfp-fieldbook-draft/" + (book?.head || "new") + (host ? "/" + host.collection : "");
+    return "tfp-fieldbook-draft/" + (book?.head || "new") + (host ? "/" + host.collection : "") +
+      "/" + location.pathname;
   }
   function dirty() {
     changed = true;
@@ -321,17 +325,26 @@ function createFieldbookEditor(host = null) {
   }
   function storeDraft() {
     if (!changed || !form) return;
+    const warning = by("draft-warning");
     try {
       sessionStorage.setItem(
         draftKey(),
         JSON.stringify({ form, activePage, editorName, changeNote, creating }),
       );
+      draftWarning = false;
     } catch {
-      /* persistence is optional for file URLs and full storage */
+      draftWarning = true;
+      try {
+        sessionStorage.removeItem(draftKey());
+      } catch {
+        /* Storage can be disabled. */
+      }
     }
+    if (warning) warning.hidden = !draftWarning;
   }
   function clearDraft() {
     clearTimeout(draftTimer);
+    draftWarning = false;
     try {
       sessionStorage.removeItem(draftKey());
     } catch {
@@ -378,6 +391,7 @@ function createFieldbookEditor(host = null) {
     return { id: "p-" + crypto.randomUUID(), title: "", section, body: "" };
   }
   function newBook() {
+    if (pendingEdition && !confirm("Have you kept the current book? Saving a new book replaces this tab’s recovery copy.")) return;
     prepareForm();
     if (changed && !confirm("Discard the current draft and start a blank book?")) return;
     clearDraft();
@@ -591,6 +605,8 @@ function createFieldbookEditor(host = null) {
       "section",
       { class: "formbox" },
       el("h2", {}, "Save edition"),
+      el("p", { id: "draft-warning", role: "status", class: "error", hidden: !draftWarning },
+        "Draft recovery unavailable. Save your work and check the downloaded file before closing this tab."),
       field(
         "Credit this editor",
         editorName,
@@ -710,6 +726,7 @@ function createFieldbookEditor(host = null) {
         btn("Download source JSON", () => download(book, true)),
         p("Use the source with the developer kit or bring it into another copy.", "muted"),
       ),
+      !host && !changed ? btn("Check a copy", checkEdition) : null,
       btn("Bring in changes", beginImport),
     );
   }
@@ -722,6 +739,45 @@ function createFieldbookEditor(host = null) {
     if (panel.open) panel.close();
     route("contents");
   }
+  function editionStatus(message, stored = true) {
+    const bar = by("edition-save-state");
+    bar.hidden = false;
+    bar.replaceChildren(el("span", {}, message));
+    if (!stored)
+      bar.prepend(el("strong", {}, "Tab recovery unavailable. Keep this tab open until you check a file."));
+    if (pendingEdition) bar.append(btn("Check saved file", checkEdition));
+  }
+  function checkEdition() {
+    if (changed) {
+      modal("Finish your draft first", p("Save your edits before checking a copy of this book."),
+        btn("Return to editor", () => {
+          panel.close();
+          route("edit");
+        }));
+      return;
+    }
+    const copy = book;
+    modal(
+      "Check a copy",
+      p(F.head(copy).title + " · " + copy.head.slice(0, 10), "copy-edition"),
+      p("Choose the downloaded book HTML. Its contents stay on this device."),
+      FieldbookUI.copyPicker("Choose a saved book", ".html", async (file, current, show) => {
+        const expected = FieldbookFiles.htmlBlob(copy);
+        const same = await FieldbookFiles.sameBytes(file, expected);
+        if (!current() || book !== copy || changed) return;
+        if (!same || !/\.html$/i.test(file.name)) {
+          show("different", "Different file",
+            p("Keep both files. To get this edition, open Share edition and download the fieldbook HTML."));
+          return;
+        }
+        pendingEdition = false;
+        recovery.keep(null);
+        editionStatus("Checked “" + file.name + "”. Open that file to continue with this edition.");
+        show("exact", "Exact copy", p("The entire book matches this tab’s download byte for byte."),
+          p("Open this HTML to continue, or send it back for the shelf owner to import."));
+      }),
+    );
+  }
   async function saveEdition(next) {
     if (host) {
       await host.acceptBook(next);
@@ -732,7 +788,9 @@ function createFieldbookEditor(host = null) {
     } else {
       download(next);
       activate(next);
-      notify("Edition downloaded. Open the new HTML to continue from this copy.");
+      pendingEdition = true;
+      editionStatus("Requested “" + FieldbookFiles.filename(next, false) +
+        ".html”. Check the saved file before closing this tab.", recovery.keep(next));
     }
   }
   function readable(value) {
@@ -1025,7 +1083,7 @@ function createFieldbookEditor(host = null) {
     if (!host) window.addEventListener("hashchange", () => render());
     window.addEventListener("pagehide", storeDraft);
     window.addEventListener("beforeunload", (event) => {
-      if (changed) {
+      if (changed || pendingEdition) {
         storeDraft();
         event.preventDefault();
         event.returnValue = "";
@@ -1034,6 +1092,22 @@ function createFieldbookEditor(host = null) {
   }
   bind();
   return {
+    async openEdition(key) {
+      let initial = original;
+      const saved = recovery.read();
+      if (saved) {
+        try {
+          initial = await F.validate(saved);
+          pendingEdition = true;
+          document.title = F.head(initial).title + " · Fieldbook";
+          editionStatus("Recovered this tab’s edition. Use Share edition to download it again.");
+        } catch {
+          editionStatus("The tab recovery copy could not be read. Showing the original file.");
+        }
+      }
+      book = initial;
+      render(key);
+    },
     hasDraft() {
       return changed;
     },
@@ -1071,7 +1145,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     else {
       const value = JSON.parse(document.getElementById("fieldbook-data").textContent);
       const book = await Fieldbook.validate(value);
-      createFieldbookEditor().display(book, location.hash.slice(1) || "contents");
+      await createFieldbookEditor(null, book).openEdition(location.hash.slice(1) || "contents");
     }
   } catch (e) {
     const target = document.getElementById("shelf-main") || document.getElementById("main");

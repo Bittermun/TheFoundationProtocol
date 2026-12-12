@@ -74,7 +74,7 @@ const FieldbookMarkdown = ((F, S) => {
         "Open the HTML to read the saved edition. Edit the Markdown under books with any text editor.",
         "The first # heading is the page title. Keep the __ID in the filenames and folder names so edits keep their history.",
         "Add a new .md or .txt page inside a book folder. Add a sibling folder under books for an entirely new book.",
-        "Open Import books, choose Markdown folder or ZIP, enter your credit and review the editions. Download collection to pass them on.",
+        "Open Import books, choose Markdown folder or ZIP, enter your credit and review the editions. Download collection and check the saved file before passing it on.",
         "Keep fieldbook-base.shelf.json with the pages. Missing files stay in their original edition. To remove or reorder pages, use Edit book.",
         "Use Download Markdown project after saving to generate a new working folder based on the latest editions.",
         "",

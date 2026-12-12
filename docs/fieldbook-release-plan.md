@@ -56,3 +56,15 @@ The station check uses the installed TFP wheel, libzim, kiwix-manage, kiwix-serv
 For the collection handoff, run `python scripts/check_fieldbook_shelf.py Fieldbook-Shelf.html --out shelf-handoff`.
 It exercises the standalone shelf and returned ZIPs through separate offline browser profiles,
 including same-title books, conflicting edits, a damaged return, a withdrawn book and a further recipient’s edit.
+
+For a canceled download and returned-file rehearsal, run the following from the repository root with the package and Playwright installed. Use a starter shelf or the five-book Garage shelf. When testing the Garage kit, add `--workshop Garage-Rule-Workshop.zip` to check that the complete workshop also imports as books.
+
+```sh
+python scripts/check_fieldbook_handoff.py Fieldbook-Shelf.html --channel msedge --out recovery-edge
+python scripts/check_fieldbook_handoff.py Fieldbook-Shelf.html --engine firefox --out recovery-firefox
+python scripts/check_fieldbook_capacity.py --channel msedge --out large-shelf
+```
+
+The checks use separate offline browser profiles and retain screenshots, downloaded fixtures and a JSON report. A successful comparison verifies a specific download. Recipient testing still requires another person to find a page, change it, and pass the result on unaided.
+
+The capacity test uses both the selected Chromium browser and Firefox. It generates a 64-book, 2,048-page shelf with over eight million bytes of text. After editing one book, the tab must recover the change on reload, find the final page, and pass all books on via both HTML and ZIP. The size limit remains 32 MiB of shelf source. Recovery uses references for unchanged books and stores complete changed books. Very large edits can still exceed browser storage.

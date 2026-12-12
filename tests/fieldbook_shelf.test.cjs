@@ -66,6 +66,60 @@ function shelf(books = []) {
   );
 }
 
+test("tab recovery restores exact book order, omissions and updates only against the original file", async () => {
+  const [a, b, c, d] = await Promise.all(["A", "B", "C", "D"].map(book));
+  const original = await shelf([a, b, c]);
+  const edited = await F.commit(a, { ...F.draft(a), title: "Changed" }, "Ada", "Rename");
+  const next = await S.revise(original, { title: "Our library", books: [c, edited, d] });
+  const draft = JSON.parse(JSON.stringify(S.recoveryDraft(original, next)));
+  assert.deepEqual(draft.shelf.books, [c.head, edited, d]);
+  assert.deepEqual(await S.restoreDraft(original, draft), next);
+  await assert.rejects(S.restoreDraft(next, draft), /different collection/);
+  draft.shelf.books[0] = d.head;
+  await assert.rejects(S.restoreDraft(original, draft), /missing/);
+  draft.shelf.books[0] = b.head;
+  await assert.rejects(S.restoreDraft(original, draft), /fingerprint/);
+  const empty = await shelf([]);
+  assert.deepEqual(await S.restoreDraft(original, S.recoveryDraft(original, empty)), empty);
+});
+
+test("copy report preserves book identities, direction of edits and order of shared books", async () => {
+  const [a, b, c, d] = await Promise.all(["A", "B", "C", "D"].map(book));
+  const draft = F.draft(a);
+  draft.title = "Renamed";
+  const next = await F.commit(a, draft, "Ana", "Rename it");
+  draft.title = "Another title";
+  const fork = await F.commit(a, draft, "Lin", "Rename it here");
+  const tab = await shelf([next, b, c]);
+  const incoming = await shelf([b, a, d]);
+  const report = S.compareShelves(tab, incoming);
+  assert.equal(report.same, false);
+  assert.equal(report.orderChanged, true);
+  assert.deepEqual(report.books.map((entry) => entry.kind), ["included", "tabOnly", "fileOnly"]);
+  assert.equal(report.books[0].here, next);
+  assert.equal(report.books[0].there, a);
+  assert.equal(S.compareShelves(incoming, tab).books[0].kind, "advance");
+  assert.equal(S.compareShelves(tab, await shelf([fork])).books[0].kind, "merge");
+  const sameOrder = await shelf([d, next, c]);
+  assert.equal(S.compareShelves(tab, sameOrder).orderChanged, false);
+  const other = await S.revise(tab, { collection: "other", title: "A", description: "B" });
+  assert.deepEqual(S.compareShelves(tab, other), {
+    same: false, metadata: ["collection", "title", "description"], orderChanged: false, books: [],
+  });
+  assert.equal(S.compareShelves(tab, structuredClone(tab)).same, true);
+});
+
+test("check the intended viewer in a workshop or Markdown ZIP and reject ambiguous roots", async () => {
+  const workshop = await Z.write([["START HERE.txt", "guide"], ["Garage-Library.html", "shelf"]]);
+  assert.equal(await Z.read(workshop, 1024), "shelf");
+  const markdown = await Z.open(await Z.write([["Open Markdown Project.html", "pages"]]));
+  assert.equal(Z.rootEdition(markdown), undefined);
+  assert.equal(await Z.rootEdition(markdown, true).read(1024), "pages");
+  const double = await Z.write([["Open Shelf.html", "shelf"], ["Garage-Library.html", "other"]]);
+  await assert.rejects(Z.read(double, 1024), /More than one/);
+  assert.throws(() => Z.rootEdition([...markdown, ...markdown], true), /More than one/);
+});
+
 test("a numeric search term does not match the middle of a source hash or a longer number", async () => {
   const unrelated = await book("indexed_commit: c57647ad\nCodes last five minutes.\nRead auth.ts:47.\n147 minutes");
   const actual = await book("indexed_commit: c57647ad\nWait for 47 minutes.");

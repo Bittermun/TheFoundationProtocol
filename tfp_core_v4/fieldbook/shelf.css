@@ -43,12 +43,33 @@
   );
   clip-path: polygon(0 10%, 21% 10%, 21% 0, 47% 0, 47% 21%, 71% 21%, 71% 11%, 100% 11%, 100% 100%, 0 100%);
 }
-#shelf-save-state {
-  padding: 0.65rem max(1rem, calc((100vw - 1170px) / 2));
-  background: #e2ebcc;
-  color: #244d39;
-  border-bottom: 1px solid var(--rule);
+.shelf-facts {
+  display: flex;
+  align-items: center;
+  gap: 0.3rem 0.9rem;
+  flex-wrap: wrap;
+}
+.shelf-facts .link {
+  color: var(--green);
+  font-size: 0.87rem;
+  padding: 0.35rem 0;
+}
+.copy-differences {
+  list-style: none;
+  padding: 0;
+  margin: 0;
   font-size: 0.92rem;
+}
+.copy-differences li {
+  border-top: 1px solid #cdb895;
+  padding-top: 0.65rem;
+  margin-top: 0.65rem;
+}
+.copy-differences .muted {
+  font-size: 0.88rem;
+}
+#shelf-panel .copy-result .actions:empty {
+  display: none;
 }
 .shelf-intro {
   margin: 1.4rem 0 1.7rem;

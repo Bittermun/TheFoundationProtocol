@@ -7,9 +7,18 @@ Open **Open Shelf.html** in your browser. This one file contains every book, its
 1. Search for a term that appears inside a page. Select the result to open that page. **Fieldbook Shelf** takes you back to the collection.
 2. Choose **Edit book** on a cover, or **Edit edition** inside a book. Change the page, give yourself a credit, describe the change and choose **Save book to shelf**.
 3. To add your own book, choose **Create a book**. Enter the book details and first page, or import Markdown or text files from the editor. Save it to the shelf. **Import books** also accepts an existing Fieldbook HTML, its JSON source, or another complete shelf.
-4. Choose **Download collection** and give the downloaded HTML to the next person. That file includes the updated shelf and editors. Each recipient can repeat the entire process.
+4. Choose **Download collection**. Keep your editing tab open. Choose **Check saved file** and select the downloaded HTML, even if the browser renamed it. **Exact copy** confirms the entire file matches the download this tab generates.
+5. Pass that HTML to the next person. It includes the updated shelf and editors. Reopen that file to continue editing it. Each recipient can repeat the entire process.
 
-The original on disk stays available. The browser attempts to keep unsaved shelf changes across a reload in the same tab. Browser storage limits vary. Download your collection to keep a durable copy. A book’s **Share edition** control exports that one book.
+The original file on disk stays unchanged. The browser tries to keep unverified shelf edits across a reload in the same tab, even after a canceled download. Closing the tab can lose edits. Storage limits and browser settings can prevent recovery. The shelf warns you if it cannot store a change. A book’s **Share edition** control exports that one book.
+
+## Check a copy
+
+Choose **Check a copy** by the book count to compare a file with your open collection. This reads data locally and leaves your books untouched. It also works on returned files. You can check a downloaded sharing ZIP or Markdown project directly.
+
+- **Exact copy** requires matching bytes throughout the HTML or ZIP, including its viewer and any extra files. This clears the tab recovery copy. It does not establish who made the original or test another device.
+- **Shelf contents match** means that the embedded shelf has the same book editions, order, title and description. The reader or other files may differ. For example, a source JSON file, another browser’s ZIP, a Markdown folder with loose edits or a Garage workshop may have the same shelf. For an exact copy, download the HTML and check it. Use **Import books** to review loose Markdown changes.
+- **Different collection versions** lists changed books and credits using stable book identities, even when titles repeat. Keep both files. Choose **Review returned books** to review incoming editions. The shelf changes only after **Apply selected books**. Shelf names and ordering are managed separately in **Manage collection**.
 
 ## Bring a Markdown collection
 

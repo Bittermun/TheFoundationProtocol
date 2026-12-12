@@ -40,6 +40,28 @@ const FieldbookShelf = ((F) => {
     next.head = await fingerprint(next);
     return next;
   }
+  // Session recovery is local to an original file. Keep the complete current
+  // order but reuse books whose validated content is still on disk.
+  function recoveryDraft(original, current) {
+    const heads = new Set(original.books.map((book) => book.head));
+    return {
+      base: original.head,
+      shelf: { ...current, books: current.books.map((b) => heads.has(b.head) ? b.head : b) },
+    };
+  }
+  async function restoreDraft(original, draft) {
+    F.need(draft.base === original.head && draft.shelf?.collection === original.collection,
+      "The draft belongs to a different collection.");
+    const saved = draft.shelf.books;
+    F.need(Array.isArray(saved) && saved.length <= maxBooks, "Incomplete shelf draft.");
+    const originals = new Map(original.books.map((book) => [book.head, book]));
+    const books = saved.map((entry) => {
+      if (typeof entry !== "string") return entry;
+      F.need(originals.has(entry), "A book is missing from the original shelf.");
+      return originals.get(entry);
+    });
+    return validate({ ...draft.shelf, books });
+  }
   function put(books, book) {
     return books.some((b) => b.library === book.library)
       ? books.map((b) => (b.library === book.library ? book : b))
@@ -53,6 +75,27 @@ const FieldbookShelf = ((F) => {
     } catch (e) {
       return { kind: "incompatible", reason: e.message };
     }
+  }
+  // Compare two validated collections by identity. A renamed book and a new
+  // book with the old title must remain two distinct entries in the report.
+  function compareShelves(tab, file) {
+    const local = new Map(tab.books.map((book) => [book.library, book]));
+    const saved = new Map(file.books.map((book) => [book.library, book]));
+    const common = [...local.keys()].filter((id) => saved.has(id));
+    const orderChanged = [...saved.keys()].filter((id) => local.has(id)).some((id, i) => id !== common[i]);
+    const books = [];
+    for (const id of new Set([...local.keys(), ...saved.keys()])) {
+      const here = local.get(id),
+        there = saved.get(id);
+      const kind = !there ? "tabOnly" : !here ? "fileOnly" : classify([here], there).kind;
+      if (kind !== "same") books.push({ kind, here, there });
+    }
+    return {
+      same: tab.head === file.head,
+      metadata: ["collection", "title", "description"].filter((key) => tab[key] !== file[key]),
+      orderChanged,
+      books,
+    };
   }
   function comparePages(first, second) {
     const editions = [F.head(first), F.head(second)];
@@ -202,8 +245,11 @@ const FieldbookShelf = ((F) => {
     maxBooks,
     validate,
     revise,
+    recoveryDraft,
+    restoreDraft,
     put,
     classify,
+    compareShelves,
     comparePages,
     parseInput,
     index,

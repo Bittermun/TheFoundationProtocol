@@ -101,7 +101,7 @@ const FieldbookZip = (() => {
           (book) => "• " + Fieldbook.head(book).title + " — " + Fieldbook.head(book).summary,
         ),
         "",
-        "Choose Remix to make your own version of a book. After editing, choose Save book to shelf and Download collection. The arrow beside the download offers another ZIP. Each HTML in the books folder also opens independently.",
+        "Choose Remix to make your own version of a book. After editing, choose Save book to shelf and Download collection. The arrow beside the download offers another ZIP. Use Check a copy to verify your saved file before closing the tab. Each HTML in the books folder also opens independently.",
         "",
       ].join("\r\n"),
     ];
@@ -234,12 +234,18 @@ const FieldbookZip = (() => {
     }
     return chunks.join("");
   }
-  async function read(file, maxBytes, index) {
-    const matches = (index || await open(file)).filter((e) => ["Open Shelf.html", "Open Fieldbook.html"].includes(e.path));
+  function rootEdition(index, includeMarkdown = false) {
+    const names = ["Open Shelf.html", "Open Fieldbook.html", "Garage-Library.html"];
+    if (includeMarkdown) names.push("Open Markdown Project.html");
+    const matches = index.filter((e) => names.includes(e.path));
     need(matches.length <= 1, "More than one root edition is present. Extract the ZIP and choose one HTML.");
-    need(matches.length, "No root Fieldbook HTML was found. For Markdown, choose Markdown folder or ZIP in Import books.");
-    return matches[0].read(maxBytes);
+    return matches[0];
   }
-  return { make: (shelf, onEntry) => write(members(shelf), onEntry), open, read, write };
+  async function read(file, maxBytes, index) {
+    const entry = rootEdition(index || await open(file));
+    need(entry, "No root Fieldbook HTML was found. For Markdown, choose Markdown folder or ZIP in Import books.");
+    return entry.read(maxBytes);
+  }
+  return { make: (shelf, onEntry) => write(members(shelf), onEntry), open, read, rootEdition, write };
 })();
 if (typeof module !== "undefined" && module.exports) module.exports = FieldbookZip;

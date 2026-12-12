@@ -2,8 +2,11 @@
 
 Open **Open Fieldbook.html** in a desktop browser. Read the notebook, search its
 pages, or choose **Edit edition**. Change a page, enter the name you want credited
-and a change note, then choose **Save & download edition**. The newly downloaded
-HTML contains your work. Send that file to the next reader. They can edit it too.
+and a change note, then choose **Save & download edition**. Keep this tab open,
+choose **Check saved file** and select the downloaded HTML. **Exact copy**
+confirms the file matches this tab’s download byte for byte. Send that file to
+the next reader. They can edit it too. To include the book in a collection,
+open the shelf and use **Import books**.
 
 Choose **Start a blank book** on the contents page to build an independent
 collection. Give it a title, summary, content language and first page. Group
@@ -36,8 +39,10 @@ The HTML reader displays a missing destination beside the link text. Use
 
 **History** lets you download any earlier edition, including either side of a
 merge. A downloaded edition is a durable file. The editor also attempts to
-recover an unfinished draft after reloading the same browser tab. Browser
-settings and available storage affect draft recovery.
+recover an unfinished draft or unchecked edition after reloading the same file
+in the same tab. Browser settings and storage limits affect recovery. If a
+download is canceled, use **Share edition** to download the HTML again.
+After checking a copy, open that file to keep editing the new edition.
 
 ## Modify the product
 
