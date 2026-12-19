@@ -7,12 +7,16 @@ on:
       - .github/workflows/creator-preview.yml
       - scripts/build_creator_preview.py
       - scripts/check_fieldbook_browser.py
+      - scripts/check_fieldbook_handoff.py
+      - scripts/check_fieldbook_markdown.py
       - scripts/check_fieldbook_shelf.py
       - scripts/check_fieldbook_workshop.py
+      - tests/fieldbook_markdown.test.cjs
       - tests/fieldbook_shelf.test.cjs
       - tests/test_fieldbook_shelf.py
       - tests/fieldbook_merge.test.cjs
       - tfp_core_v4/fieldbook/**
+      - examples/fieldbook/**
       - examples/library_source_kits/**
       - tfp_core_v4/cli.py
       - tfp_core_v4/library_updates/**
@@ -52,6 +56,7 @@ jobs:
           python -I -m tfp_core_v4.cli fieldbook shelf bundle --out Fieldbook-Shelf-Developer-Kit.zip
           python -m zipfile -e Fieldbook-Shelf-Developer-Kit.zip "$RUNNER_TEMP/shelf-kit"
           python scripts/check_fieldbook_shelf.py "$RUNNER_TEMP/shelf-kit/Open Shelf.html" --out "$RUNNER_TEMP/shelf-check"
+          python scripts/check_fieldbook_handoff.py "$RUNNER_TEMP/shelf-kit/Open Shelf.html" --out "$RUNNER_TEMP/handoff-check"
           python scripts/check_fieldbook_markdown.py "$RUNNER_TEMP/shelf-kit/Open Shelf.html" --out "$RUNNER_TEMP/markdown-check"
           python -I -m tfp_core_v4.cli fieldbook shelf bundle --starter print-workshop --out Two-Clue-Print-Shop-Developer-Kit.zip
           python -m zipfile -e Two-Clue-Print-Shop-Developer-Kit.zip "$RUNNER_TEMP/print-workshop"

@@ -90,7 +90,8 @@ def check(source, out, engine, channel):
                     _,lib,kind,pid=href.split("/")
                     assert kind=="page" and lib in owners and pid in dict(owners[lib]["revisions"][-1]["pages"]),href
                     link_count+=1
-                    if lib!=book["library"]:cross_links+=1
+                    if lib != book["library"]:
+                        cross_links += 1
                 pages_opened+=1
         source_page.context.close()
 
@@ -177,7 +178,8 @@ def check(source, out, engine, channel):
 
 if __name__=="__main__":
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("source",type=Path);parser.add_argument("--out",type=Path,required=True)
+    parser.add_argument("source", type=Path)
+    parser.add_argument("--out", type=Path, required=True)
     parser.add_argument("--engine",choices=("chromium","firefox","webkit"),default="chromium")
     parser.add_argument("--channel")
     args=parser.parse_args()

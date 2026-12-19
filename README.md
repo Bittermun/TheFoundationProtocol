@@ -4,6 +4,13 @@ The Foundation Protocol includes tools for storing and fetching content by hash,
 searching local collections, and transferring content over offline links. The v4
 CLI also supports signed library updates.
 
+**[Download the offline Fieldbook starter ZIP](https://github.com/Bittermun/TheFoundationProtocol/raw/refs/heads/main/examples/fieldbook/Field-Club.zip)** · 3 books · 16 pages · editor and source included
+
+Extract the ZIP and open **Open Shelf.html** in a browser. No setup or account is
+needed to use the shelf. [Try a handoff](#try-a-handoff) or [modify the editor](tfp_core_v4/fieldbook/SHELF.md).
+
+## Install the command-line tools
+
 Requires Python 3.11 or later, as specified in pyproject.toml.
 
 ```sh
@@ -43,6 +50,21 @@ builder. Read the [Fieldbook guide](tfp_core_v4/fieldbook/GUIDE.md) for the
 mod workflow and Kiwix export.
 The [release and adoption plan](docs/fieldbook-release-plan.md) covers the
 portable shelf, returning stations and the first outside club trial.
+
+### Try a handoff
+
+- [ ] Go offline and search the starter for **contour**. Open a result inside a book.
+- [ ] Choose **Remix** on a cover and give the copy a name. Edit a page and save it to the shelf.
+- [ ] Choose **Create a book** and put a distinctive phrase on its first page. Save that book too.
+- [ ] Choose **Download collection**. Keep the tab open, choose **Check saved file** and select the downloaded HTML. Look for **Exact copy**.
+- [ ] Open the downloaded file in another browser. Find the phrase and confirm the three originals, remix and new book are all there.
+- [ ] Have the next reader make a change and send their download back. Review the returned books before combining edits.
+
+The original file stays unchanged. Only pass along material you intend to share,
+including earlier versions and editor credits. For a clean rebuild of the
+[starter ZIP](examples/fieldbook/Field-Club.zip) use the shelf bundle command above.
+
+## More guides
 
 [Acoustic receiver setup](docs/device_to_phone_deployment.md) ·
 [Library conversion and updates](docs/library-converter.md) ·

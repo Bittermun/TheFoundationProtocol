@@ -4,6 +4,7 @@ import argparse
 from copy import deepcopy
 from io import BytesIO
 import json
+from pathlib import Path
 from zipfile import ZipFile
 
 import pytest
@@ -15,6 +16,17 @@ def run(*argv):
     parser = argparse.ArgumentParser()
     cli.commands(parser)
     return cli.run(parser.parse_args(["shelf", *map(str, argv)]))
+
+
+def test_downloadable_starter_matches_source(tmp_path):
+    """Compare members so different zlib versions can build the same kit."""
+    starter = Path(__file__).resolve().parents[1] / "examples/fieldbook/Field-Club.zip"
+    rebuilt = tmp_path / "rebuilt.zip"
+    assert run("bundle", "--out", rebuilt) == 0
+    with ZipFile(starter) as shipped, ZipFile(rebuilt) as expected:
+        assert shipped.namelist() == expected.namelist()
+        for name in expected.namelist():
+            assert shipped.read(name) == expected.read(name), name
 
 
 def test_print_workshop_and_movable_kit(tmp_path):
