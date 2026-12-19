@@ -121,11 +121,14 @@ def test_real_worklet_pool_exhaustion_reports_drops_and_recovers(page):
       });
     }""")
     page.evaluate("() => activePipelineController.setConsumerBackpressure(true)")
-    page.wait_for_function("() => liveAcousticDiagnostics().droppedSamples > 0", timeout=6000)
+    # A capture gap can discard a partial block before the 32 buffers fill.
+    # Start the reporting window only once the worklet reports real overload.
+    page.wait_for_function("() => overloadReports > 0", timeout=6000)
     page.wait_for_timeout(600)
     diag = page.evaluate("() => liveAcousticDiagnostics()")
     assert 0 < diag["queueDepth"] <= 32
     assert diag["workletAllocatedBuffers"] <= 32
+    assert diag["droppedSamples"] > 0
     assert diag["overloadEvents"] > 0
     assert page.evaluate("() => overloadReports") < max(16, diag["droppedBlocks"] // 4)
     page.evaluate("() => activePipelineController.setConsumerBackpressure(false)")
