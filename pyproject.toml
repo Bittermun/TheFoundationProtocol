@@ -50,7 +50,7 @@ Changelog = "https://github.com/Bittermun/TheFoundationProtocol/blob/main/CHANGE
 library = ["defusedxml>=0.7.1"]
 cli = ["httpx>=0.28.0"]
 browser = ["playwright>=1.48.0"]
-experiments = ["zstandard==0.25.0", "psutil>=5.9.0"]
+experiments = ["zstandard==0.26.0", "psutil>=5.9.0"]
 test = [
     "psutil>=5.9.0",
     "build>=1.2.0",
