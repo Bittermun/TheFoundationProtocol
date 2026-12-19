@@ -105,6 +105,7 @@ class TestFreivaldsAsymmetricWork:
         
         assert verify_result(spec, fake_result) is False
 
+    @pytest.mark.benchmark
     def test_asymmetric_computational_advantage(self):
         """Verification time must be faster than worker multiplication time on moderate n."""
         n = 48

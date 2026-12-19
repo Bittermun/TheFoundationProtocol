@@ -409,6 +409,7 @@ class TestNostrGossipAdversarialChallenger:
 class TestFountainCodecAdversarialChallenger:
     """Adversarial challenge for rateless fountain codec and anti-pollution."""
 
+    @pytest.mark.benchmark
     def test_droplet_seed_authenticity_o1_timing(self):
         """Verify verify_droplet_seed_authenticity executes in O(1) time (< 100 microseconds)."""
         k = 32

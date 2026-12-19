@@ -84,6 +84,7 @@ def test_failed_integrity_does_not_install_partial_output(tmp_path):
     assert not (tmp_path / 'out').exists()
 
 
+@pytest.mark.benchmark
 @pytest.mark.timeout(120)
 def test_creation_spools_payload_instead_of_retaining_archive(tmp_path):
     base, target, patch = [tmp_path / name for name in ('base', 'target', 'patch')]
